@@ -884,16 +884,41 @@ final class DeepgramWebSocketService {
         if let transcript = response.channel?.alternatives.first?.transcript,
            !transcript.isEmpty {
             let now = CFAbsoluteTimeGetCurrent()
-            if !isFinalFlag, let startSec = response.start, let durSec = response.duration {
-                sendLock.lock()
-                let submittedSec = Double(submittedAudioBytes) / 32_000.0 // 16 kHz * 2 byte/sample
-                sendLock.unlock()
-                if submittedSec > 0 {
-                    lastTranscriptCursorLatencyMs = max(0.0, (submittedSec - (startSec + durSec)) * 1000.0)
-                }
+            let segmentKey: String
+            let hasExplicitAudioRange = (response.start != nil)
+            if let startSec = response.start {
+                let durSec = response.duration ?? 0.0
+                segmentKey = "\(connectionGeneration)|\(String(format: "%.3f", startSec))|\(String(format: "%.3f", durSec))|\(transcript)"
+            } else {
+                segmentKey = "\(connectionGeneration)|notime|\(transcript)"
             }
-            lastTranscriptParseMs = (now - parseStart) * 1000.0
-            onTranscript?(transcript, isFinalFlag)
+            let isDuplicateFinal: Bool
+            if isFinalFlag {
+                if hasExplicitAudioRange {
+                    // Farklı ses aralıklarında (farklı start/duration) aynı kelime tekrar okunduysa ASLA silme
+                    isDuplicateFinal = (segmentKey == lastFinalSegmentKey)
+                } else {
+                    isDuplicateFinal = (segmentKey == lastFinalSegmentKey) && ((now - lastFinalEmittedAt) < 0.8)
+                }
+            } else {
+                isDuplicateFinal = false
+            }
+            if !isDuplicateFinal {
+                if isFinalFlag {
+                    lastFinalSegmentKey = segmentKey
+                    lastFinalEmittedAt = now
+                }
+                if !isFinalFlag, let startSec = response.start, let durSec = response.duration {
+                    sendLock.lock()
+                    let submittedSec = Double(submittedAudioBytes) / 32_000.0 // 16 kHz * 2 byte/sample
+                    sendLock.unlock()
+                    if submittedSec > 0 {
+                        lastTranscriptCursorLatencyMs = max(0.0, (submittedSec - (startSec + durSec)) * 1000.0)
+                    }
+                }
+                lastTranscriptParseMs = (now - parseStart) * 1000.0
+                onTranscript?(transcript, isFinalFlag)
+            }
         }
         if speechFinalFlag {
             speechFinalEventCount += 1
