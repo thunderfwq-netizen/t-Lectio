@@ -1,0 +1,67 @@
+name: CodeQL Security Analysis (Swift)
+
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze Swift (CodeQL)
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install Prebuilt XcodeGen & Generate Project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/xcodegen
+          curl -fsSL --retry 3 --connect-timeout 10 \
+            "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip" \
+            -o /tmp/xcodegen.artifactbundle.zip
+          unzip -qq -o /tmp/xcodegen.artifactbundle.zip -d /tmp/xcodegen
+          XCODEGEN_BIN=$(find /tmp/xcodegen -type f -name xcodegen -perm +111 | head -n 1)
+          "$XCODEGEN_BIN" generate --spec project.yml
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+
+      - name: Build Swift Target for CodeQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project PDFTakip.xcodeproj \
+            -scheme PDFTakip \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-codeql \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            build
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:swift"
