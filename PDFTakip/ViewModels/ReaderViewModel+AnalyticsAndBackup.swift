@@ -270,9 +270,7 @@ extension ReaderViewModel {
         sttTestResult = "Mikrofon ve motor kontrol ediliyor..."
         let currentSettings = settings
         Task {
-            let result = await speechPipeline.runDiagnosticTest(settings: currentSettings) { [weak self] asyncUpdate in
-                self?.sttTestResult = asyncUpdate
-            }
+            let result = await speechPipeline.runDiagnosticTest(settings: currentSettings)
             self.sttTestResult = result
             self.isTestingSTT = false
         }

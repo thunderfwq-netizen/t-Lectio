@@ -217,16 +217,12 @@ final class WordMatcherEngine {
     /// eşleşme bulunamazsa PDF dışı konuşma (offTextSpeech) durumuna geçer ve metne dönülünce anında devam eder.
     func processTranscript(
         _ transcript: String,
-        isFinal: Bool,
+        isFinal: Bool = true,
         source: TranscriptSource = .unknown,
         now: Date = Date()
     ) -> WordMatchUpdate? {
         _ = isFinal
         _ = source
-        return processTranscript(transcript, now: now)
-    }
-
-    func processTranscript(_ transcript: String, now: Date = Date()) -> WordMatchUpdate? {
         let t0 = CFAbsoluteTimeGetCurrent()
         let result = processTranscriptCore(transcript, now: now)
         let elapsedMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0

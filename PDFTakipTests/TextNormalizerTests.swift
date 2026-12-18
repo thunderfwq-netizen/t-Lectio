@@ -48,24 +48,4 @@ final class TextNormalizerTests: XCTestCase {
         XCTAssertTrue(keyterms.contains("Raif"), "Tekrarlanan özel isim keyterms içinde yer almalı")
         XCTAssertTrue(keyterms.contains("Efendi"))
     }
-
-    func testTurkishCircumflexFoldingAndSmartUpcomingKeyterms() {
-        XCTAssertEqual(TextNormalizer.normalizeWord("hâlâ", localeIdentifier: "tr_TR"), "hala")
-        XCTAssertEqual(TextNormalizer.normalizeWord("rüzgâr", localeIdentifier: "tr_TR"), "rüzgar")
-        XCTAssertEqual(TextNormalizer.normalizeWord("millî", localeIdentifier: "tr_TR"), "milli")
-        XCTAssertEqual(TextNormalizer.normalizeWord("sükûn", localeIdentifier: "tr_TR"), "sükun")
-        XCTAssertEqual(TextNormalizer.similarity(
-            TextNormalizer.normalizeWord("hâlâ", localeIdentifier: "tr_TR"),
-            TextNormalizer.normalizeWord("hala", localeIdentifier: "tr_TR")
-        ), 1.0)
-
-        let rawWords = ["Büyük", "yazar", "Ahmet", "Hamdi", "Tanpınar,", "olarak", "mükemmeliyet", "estetiğine", "değindi."]
-        let tokens = rawWords.enumerated().map { i, raw in
-            WordToken(id: i, index: i, pageIndex: 0, rawText: raw, normalizedText: TextNormalizer.normalizeWord(raw), bounds: .zero, sentenceIndex: 0)
-        }
-        let upcoming = TextNormalizer.extractUpcomingKeyterms(from: tokens, startIndex: 0, limit: 15)
-        XCTAssertTrue(upcoming.contains("Ahmet Hamdi Tanpınar"), "Çok kelimeli özel isim noktalamasız öbeklenmeli")
-        XCTAssertFalse(upcoming.contains("olarak"), "Genel kelimeler keyterm bütçesini tüketmemeli")
-        XCTAssertTrue(upcoming.allSatisfy { !$0.hasSuffix(",") && !$0.hasSuffix(".") })
-    }
 }

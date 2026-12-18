@@ -1,26 +1,10 @@
 import Foundation
-import OSLog
 import AVFAudio
 
 /// 3 konuşma motorunu (Apple SpeechAnalyzer iOS 26/27, Apple SFSpeechRecognizer Watchdog, Deepgram Nova-3)
 /// ve BackgroundAudioManager yaşam döngüsünü ReaderViewModel'den ayıran bağımsız ses koordinatörü.
-/// Canlı STT boru hattı aşamalarının monotonic gecikme ölçüm özeti (ms).
-/// HTTP tanı testi süresi (httpDiagnosticMs) canlı STT gecikmesinden ayrı tutulur.
-struct PipelineLatencyTelemetry: Equatable {
-    var audioCaptureIntervalMs: Double = 0.0
-    var audioPreprocessMs: Double = 0.0
-    var webSocketQueueMs: Double = 0.0
-    var webSocketSendMs: Double = 0.0
-    var transcriptParseMs: Double = 0.0
-    var mainActorDeliveryMs: Double = 0.0
-    var swiftUIPresentationMs: Double = 0.0
-    var firstInterimTranscriptMs: Double = 0.0
-    var httpDiagnosticMs: Double = 0.0
-}
-
 @MainActor
 final class SpeechPipelineCoordinator {
-    private static let logger = Logger(subsystem: "com.tlectio.app", category: "SpeechPipeline")
     private let audioManager = BackgroundAudioManager()
     private let appleAnalyzerSTT = SpeechAnalyzerService()
     private let appleSTT = SpeechRecognizerService()
@@ -29,86 +13,15 @@ final class SpeechPipelineCoordinator {
     private(set) var isListening: Bool = false
     private var isStarting: Bool = false
     private var startGeneration: UInt64 = 0
-    private var latestContextualHints: [String] = []
     private var startTask: Task<Void, Never>?
     private var fallbackTask: Task<Void, Never>?
-    private var reupgradeTask: Task<Void, Never>?
-    private var isInAppleFallbackForDeepgram = false
-    private var fallbackCanAutoUpgrade = false
-    private var pendingReupgradeSettings: AppSettings?
-    private var pendingReupgradeKeyterms: [String] = []
-    private var pendingReupgradeGeneration: UInt64 = 0
-    private var autoReupgradeCount = 0
-    private var lastAutoReupgradeAt: Date = .distantPast
-    private let maxAutoReupgradesPerSession = 3
-    private let reupgradeCooldownSeconds: TimeInterval = 45.0
 
-    var onTranscript: ((String, Bool, TranscriptSource) -> Void)?
+    var onTranscript: ((String) -> Void)?
     var onStatusChange: ((String) -> Void)?
     var onAudioLevel: ((Float) -> Void)?
     var onSessionRotated: (() -> Void)?
     var onListeningStateChanged: ((Bool) -> Void)?
     var onError: ((String) -> Void)?
-    private(set) var lastDiagnosticLatencyMs: Double = 0.0
-    private(set) var lastMainActorDeliveryMs: Double = 0.0
-    private(set) var diagnosticGeneration: UInt64 = 0
-    private var activeDiagnosticAuthTask: Task<Void, Never>?
-    private lazy var diagnosticSession: URLSession = {
-        let cfg = URLSessionConfiguration.default
-        cfg.waitsForConnectivity = false
-        cfg.timeoutIntervalForRequest = 3.5
-        cfg.timeoutIntervalForResource = 4.0
-        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
-        return URLSession(configuration: cfg)
-    }()
-
-    var onAudioContinuityInterrupted: ((Int) -> Void)?
-    private(set) var lastSwiftUIPresentationMs: Double = 0.0
-    private(set) var lastFirstInterimTranscriptMs: Double = 0.0
-    private var sessionStartMonotonic: CFAbsoluteTime = 0
-    private var hasRecordedFirstInterimInSession: Bool = false
-
-    @discardableResult
-    func beginDiagnosticGeneration() -> UInt64 {
-        diagnosticGeneration &+= 1
-        activeDiagnosticAuthTask?.cancel()
-        activeDiagnosticAuthTask = nil
-        return diagnosticGeneration
-    }
-
-    func isCurrentDiagnosticGeneration(_ generation: UInt64) -> Bool {
-        diagnosticGeneration == generation
-    }
-
-    func recordSwiftUIPresentationLatencyMs(_ ms: Double) {
-        lastSwiftUIPresentationMs = ms
-    }
-
-    func markSessionTimingStart(at monotonicTime: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()) {
-        sessionStartMonotonic = monotonicTime
-        lastFirstInterimTranscriptMs = 0.0
-        hasRecordedFirstInterimInSession = false
-    }
-
-    func recordFirstInterimIfNeeded(isFinal: Bool, at monotonicTime: CFAbsoluteTime = CFAbsoluteTimeGetCurrent()) {
-        guard !isFinal, !hasRecordedFirstInterimInSession, sessionStartMonotonic > 0 else { return }
-        hasRecordedFirstInterimInSession = true
-        lastFirstInterimTranscriptMs = max(0.0, (monotonicTime - sessionStartMonotonic) * 1000.0)
-    }
-
-    var latencyTelemetry: PipelineLatencyTelemetry {
-        PipelineLatencyTelemetry(
-            audioCaptureIntervalMs: audioManager.lastAudioCaptureIntervalMs,
-            audioPreprocessMs: audioManager.lastAudioPreprocessMs,
-            webSocketQueueMs: deepgramSTT.lastWebSocketQueueMs,
-            webSocketSendMs: deepgramSTT.lastAudioSendLatencyMs,
-            transcriptParseMs: deepgramSTT.lastTranscriptParseMs,
-            mainActorDeliveryMs: lastMainActorDeliveryMs,
-            swiftUIPresentationMs: lastSwiftUIPresentationMs,
-            firstInterimTranscriptMs: lastFirstInterimTranscriptMs,
-            httpDiagnosticMs: lastDiagnosticLatencyMs
-        )
-    }
 
     init() {
         audioManager.errorHandler = { [weak self] msg in
@@ -119,10 +32,8 @@ final class SpeechPipelineCoordinator {
         }
     }
 
-    func updateContextualHints(_ hints: [String]) {
-        latestContextualHints = hints
-        appleSTT.updateContextualStrings(hints)
-        deepgramSTT.updateKeytermsMidStream(hints)
+    func updateContextualHints(_ words: [String]) {
+        appleSTT.updateContextualStrings(words)
     }
 
     func prewarmDeepgramIfNeeded(settings: AppSettings) {
@@ -130,8 +41,7 @@ final class SpeechPipelineCoordinator {
         deepgramSTT.prewarmConnection()
     }
 
-    func runDiagnosticTest(settings: AppSettings, onAsyncAuthUpdate: ((String) -> Void)? = nil) async -> String {
-        let myDiagnosticGeneration = beginDiagnosticGeneration()
+    func runDiagnosticTest(settings: AppSettings) async -> String {
         let micGranted = await audioManager.requestMicrophonePermission()
         guard micGranted else {
             return "Mikrofon izni verilmedi. Ayarlar > t'Lectio üzerinden izin verin."
@@ -154,95 +64,8 @@ final class SpeechPipelineCoordinator {
             ) != nil else {
                 return "Deepgram bağlantı adresi oluşturulamadı."
             }
-            return await verifyDeepgramEndpoint(apiKey: apiKey, modelName: settings.deepgramModel.displayName, expectedGeneration: myDiagnosticGeneration, onAsyncAuthUpdate: onAsyncAuthUpdate)
+            return "Hazır: Mikrofon, Keychain anahtarı ve Deepgram \(settings.deepgramModel.displayName) doğrulandı."
         }
-    }
-
-    /// F-06: Deepgram EU veri duzeyi (/v1/models) ile global kimlik dogrulama (/v1/projects) uclarini paralel test eder.
-    /// Not: Deepgram'in bolgesel EU sunucusu (api.eu.deepgram.com) yonetim API'sini (/v1/projects) barindirmaz ve 404 dondurur.
-    private func verifyDeepgramEndpoint(
-        apiKey: String,
-        modelName: String,
-        expectedGeneration: UInt64,
-        onAsyncAuthUpdate: ((String) -> Void)?
-    ) async -> String {
-
-        guard let euModelsURL = URL(string: "https://\(DeepgramWebSocketService.euHost)/v1/models"),
-              let authURL = URL(string: "https://\(DeepgramWebSocketService.managementHost)/v1/projects") else {
-            return "Yerel yapılandırma uygun; Deepgram test adresi oluşturulamadı."
-        }
-
-        let diagStart = CFAbsoluteTimeGetCurrent()
-        let euSession = diagnosticSession
-
-        func fetchStatus(url: URL, session: URLSession, timeout: TimeInterval) async -> Result<Int, Error> {
-            var req = URLRequest(url: url)
-            req.httpMethod = "GET"
-            req.timeoutInterval = timeout
-            req.setValue("Token \(apiKey)", forHTTPHeaderField: "Authorization")
-            do {
-                let (_, response) = try await session.data(for: req)
-                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                return .success(code)
-            } catch {
-                return .failure(error)
-            }
-        }
-
-        // 1) Yalnızca EU veri düzeyi kritik yoldadır — yanıt gelir gelmez 0 ms ek beklemeyle gösterilir.
-        let euStatus = await fetchStatus(url: euModelsURL, session: euSession, timeout: 3.5)
-        lastDiagnosticLatencyMs = (CFAbsoluteTimeGetCurrent() - diagStart) * 1000.0
-
-        let euCode: Int
-        switch euStatus {
-        case .success(let code):
-            euCode = code
-        case .failure(let error):
-            Self.logger.error("Deepgram EU erisim testi basarisiz: \(error.localizedDescription, privacy: .public)")
-            if let globalModelsURL = URL(string: "https://\(DeepgramWebSocketService.managementHost)/v1/models"),
-               case .success(let globalCode) = await fetchStatus(url: globalModelsURL, session: euSession, timeout: 3.0),
-               (200...299).contains(globalCode) {
-                return "Deepgram EU yavaş/zaman aşımı; Global sunucu erişilebilir — canlı oturumda otomatik yedek kullanılacak."
-            }
-            return "Yerel yapılandırma uygun; ancak Deepgram EU sunucusuna ulaşılamadı (\(error.localizedDescription))."
-        }
-
-        if euCode == 401 {
-            return "Deepgram API anahtarı geçersiz veya reddedildi (HTTP 401)."
-        }
-        if euCode == 402 {
-            return "Deepgram hesap bakiyesi yetersiz (HTTP 402); canlı oturumda Apple Speech yedeği kullanılır."
-        }
-        if euCode == 403 {
-            return "Deepgram API anahtarı EU sunucusu tarafından reddedildi (HTTP 403)."
-        }
-        guard (200...299).contains(euCode) else {
-            Self.logger.error("Deepgram EU beklenmeyen HTTP kodu: \(euCode)")
-            return "Deepgram EU sunucusu beklenmeyen yanıt döndürdü (HTTP \(euCode))."
-        }
-
-        // 2) Global /v1/projects kimlik doğrulaması kritik yolu hiç bekletmeden arka planda bağımsız tamamlanır.
-        if let onAsyncAuthUpdate {
-            let session = self.diagnosticSession
-            activeDiagnosticAuthTask = Task { @MainActor [weak self] in
-                let authStatus = await fetchStatus(url: authURL, session: session, timeout: 2.5)
-                guard !Task.isCancelled, let self, self.isCurrentDiagnosticGeneration(expectedGeneration) else { return }
-                if case .success(let authCode) = authStatus {
-                    switch authCode {
-                    case 401:
-                        onAsyncAuthUpdate("Deepgram API anahtarı geçersiz veya reddedildi (HTTP 401).")
-                    case 402:
-                        onAsyncAuthUpdate("Deepgram hesap bakiyesi yetersiz (HTTP 402); canlı oturumda Apple Speech yedeği kullanılır.")
-                    case 200...299:
-                        onAsyncAuthUpdate("Hazır: Mikrofon, API anahtarı ve Deepgram EU (\(modelName)) sunucu bağlantısı doğrulandı.")
-                    default:
-                        break
-                    }
-                }
-            }
-        }
-
-        return "Hazır: Mikrofon ve Deepgram EU (\(modelName)) sunucu bağlantısı doğrulandı."
     }
 
     func start(
@@ -253,8 +76,6 @@ final class SpeechPipelineCoordinator {
         guard !isStarting, !isListening else { return }
         startGeneration &+= 1
         let myGeneration = startGeneration
-        markSessionTimingStart()
-        latestContextualHints = initialContextualHints
 
         // Mikrofon izni zaten verilmisse Deepgram WebSocket + AVAudioEngine sifir await gecikmesiyle paralel baslar
         if settings.sttEngine == .deepgramCloud && audioManager.hasMicrophonePermission {
@@ -332,12 +153,6 @@ final class SpeechPipelineCoordinator {
         startTask = nil
         fallbackTask?.cancel()
         fallbackTask = nil
-        reupgradeTask?.cancel()
-        reupgradeTask = nil
-        isInAppleFallbackForDeepgram = false
-        fallbackCanAutoUpgrade = false
-        pendingReupgradeSettings = nil
-        autoReupgradeCount = 0
         isStarting = false
         audioManager.stopEngine(deactivateSession: !keepSessionForPiP)
         appleAnalyzerSTT.stop()
@@ -352,11 +167,9 @@ final class SpeechPipelineCoordinator {
     private func startWithSpeechAnalyzer(settings: AppSettings, expectedGeneration: UInt64) async -> Bool {
         let started = await appleAnalyzerSTT.startIfSupported(
             language: settings.speechLanguage,
-            onTranscript: { [weak self] transcript, isFinal in
+            onTranscript: { [weak self] transcript, _ in
                 Task { @MainActor [weak self] in
-                    guard let self, self.startGeneration == expectedGeneration else { return }
-                    self.recordFirstInterimIfNeeded(isFinal: isFinal)
-                    self.onTranscript?(transcript, isFinal, .appleAnalyzer)
+                    self?.onTranscript?(transcript)
                 }
             },
             onStatusChange: { [weak self] status in
@@ -398,10 +211,9 @@ final class SpeechPipelineCoordinator {
                         self.onStatusChange?("Kesinti bitti — SpeechAnalyzer yeniden bağlanıyor...")
                         let restarted = await self.appleAnalyzerSTT.startIfSupported(
                             language: settings.speechLanguage,
-                            onTranscript: { [weak self] transcript, isFinal in
+                            onTranscript: { [weak self] transcript, _ in
                                 Task { @MainActor [weak self] in
-                                    guard let self, self.startGeneration == expectedGeneration else { return }
-                                    self.onTranscript?(transcript, isFinal, .appleAnalyzer)
+                                    self?.onTranscript?(transcript)
                                 }
                             },
                             onStatusChange: { [weak self] status in
@@ -439,16 +251,13 @@ final class SpeechPipelineCoordinator {
     }
 
     private func startWithClassicAppleSTT(settings: AppSettings, hints: [String]) {
-        let expectedGen = startGeneration
         appleSTT.updateContextualStrings(hints)
         appleSTT.start(
             language: settings.speechLanguage,
             preferOnDevice: settings.preferOnDeviceRecognition,
-            onTranscript: { [weak self] transcript, isFinal in
+            onTranscript: { [weak self] transcript, _ in
                 Task { @MainActor [weak self] in
-                    guard let self, self.startGeneration == expectedGen else { return }
-                    self.recordFirstInterimIfNeeded(isFinal: isFinal)
-                    self.onTranscript?(transcript, isFinal, .appleSpeech)
+                    self?.onTranscript?(transcript)
                 }
             },
             onSessionRotated: { [weak self] in
@@ -509,24 +318,14 @@ final class SpeechPipelineCoordinator {
         fallbackHints: [String],
         expectedGeneration: UInt64
     ) {
-        deepgramSTT.onAudioQueueOverflow = { [weak self] droppedCount in
-            Task { @MainActor [weak self] in
-                guard let self, self.startGeneration == expectedGeneration else { return }
-                self.onAudioContinuityInterrupted?(droppedCount)
-            }
-        }
         deepgramSTT.start(
             apiKey: apiKey,
             language: settings.speechLanguage,
             model: settings.deepgramModel,
             keyterms: keyterms,
-            onTranscript: { [weak self] transcript, isFinal in
-                let emittedAt = CFAbsoluteTimeGetCurrent()
+            onTranscript: { [weak self] transcript, _ in
                 Task { @MainActor [weak self] in
-                    guard let self, self.startGeneration == expectedGeneration else { return }
-                    self.lastMainActorDeliveryMs = (CFAbsoluteTimeGetCurrent() - emittedAt) * 1000.0
-                    self.recordFirstInterimIfNeeded(isFinal: isFinal)
-                    self.onTranscript?(transcript, isFinal, .deepgram)
+                    self?.onTranscript?(transcript)
                 }
             },
             onStatusChange: { [weak self] status in
@@ -547,12 +346,10 @@ final class SpeechPipelineCoordinator {
             },
             onConnectionLost: { [weak self] reason in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    let liveHints = self.latestContextualHints.isEmpty ? fallbackHints : self.latestContextualHints
-                    self.fallbackFromDeepgramToAppleSTT(
+                    self?.fallbackFromDeepgramToAppleSTT(
                         reason: reason,
                         settings: settings,
-                        hints: liveHints,
+                        hints: fallbackHints,
                         expectedGeneration: expectedGeneration
                     )
                 }
@@ -613,61 +410,8 @@ final class SpeechPipelineCoordinator {
 
             self.startWithClassicAppleSTT(settings: settings, hints: hints)
             guard self.isListening else { return }
-            self.isInAppleFallbackForDeepgram = true
-            self.fallbackCanAutoUpgrade = !reason.contains("402")
-            self.pendingReupgradeSettings = settings
-            self.pendingReupgradeKeyterms = hints
-            self.pendingReupgradeGeneration = expectedGeneration
-            self.deepgramSTT.onNetworkRestored = { [weak self] in
-                Task { @MainActor [weak self] in
-                    self?.upgradeBackToDeepgramIfEligible()
-                }
-            }
             self.onSessionRotated?()
             self.onStatusChange?("Deepgram bağlantısı koptu — Apple Speech ile devam ediliyor")
-        }
-    }
-
-    /// O1: Geçici ağ kesintisi sonrası internet geri geldiğinde Apple Speech yedeğinden otomatik olarak Deepgram EU'ya geri yükseltir.
-    private func upgradeBackToDeepgramIfEligible() {
-        let now = Date()
-        guard isListening,
-              isInAppleFallbackForDeepgram,
-              fallbackCanAutoUpgrade,
-              reupgradeTask == nil,
-              autoReupgradeCount < maxAutoReupgradesPerSession,
-              now.timeIntervalSince(lastAutoReupgradeAt) >= reupgradeCooldownSeconds,
-              let savedSettings = pendingReupgradeSettings,
-              let apiKey = KeychainHelper.loadDeepgramAPIKey(), !apiKey.isEmpty else {
-            return
-        }
-        autoReupgradeCount += 1
-        lastAutoReupgradeAt = now
-        let expectedGen = pendingReupgradeGeneration
-        let hints = latestContextualHints.isEmpty ? pendingReupgradeKeyterms : latestContextualHints
-
-        reupgradeTask = Task { [weak self] in
-            defer { self?.reupgradeTask = nil }
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
-            guard !Task.isCancelled,
-                  let self,
-                  self.isListening,
-                  self.isInAppleFallbackForDeepgram,
-                  self.startGeneration == expectedGen else { return }
-
-            self.isInAppleFallbackForDeepgram = false
-            self.fallbackCanAutoUpgrade = false
-            self.appleSTT.stop()
-            self.audioManager.stopEngine(deactivateSession: false)
-            self.onStatusChange?("İnternet geri geldi — Deepgram EU'ya geçiliyor...")
-            self.startWithDeepgram(
-                apiKey: apiKey,
-                settings: savedSettings,
-                keyterms: hints,
-                fallbackHints: hints,
-                expectedGeneration: expectedGen
-            )
-            self.onSessionRotated?()
         }
     }
 }

@@ -233,8 +233,8 @@ final class PDFExtractor: Sendable {
             throw usedOCR ? PDFExtractionError.ocrFailed : PDFExtractionError.noTextLayer
         }
 
-        // Test 11: Çift sütunlu akademik sayfalarda sol -> sağ sütun geometrik okuma sırasını düzenle
-        let orderedTokens = Self.reorderTwoColumnPagesIfNeeded(allTokens, pdfDoc: pdfDoc)
+        // (4).zip uyumu: PDFKit ham okuma sırası korunur
+        let orderedTokens = allTokens
         if usedOCR {
             saveCachedOCRTokens(
                 orderedTokens,

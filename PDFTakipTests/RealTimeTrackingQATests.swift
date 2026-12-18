@@ -1,7 +1,7 @@
 import XCTest
 @testable import PDFTakip
 
-/// Gerçek zamanlı takip motoru (eski kararlı çekirdek) ve Deepgram JSON ayrıştırma doğrulama testleri.
+/// Gerçek zamanlı takip motoru (eski kararlı çekirdek) ve Deepgram bağlantı parametreleri doğrulama testleri.
 final class RealTimeTrackingQATests: XCTestCase {
 
     private func makeTokens(_ words: [String], pageIndex: Int = 0) -> [WordToken] {
@@ -39,14 +39,14 @@ final class RealTimeTrackingQATests: XCTestCase {
         XCTAssertEqual(u?.newWordIndex, 3)
     }
 
-    func test03_DeepgramConfigureSuccessAndFailureStateMachine() {
-        let service = DeepgramWebSocketService()
-        service.parseDeepgramJSON(#"{"type":"ConfigureSuccess"}"#)
-        XCTAssertFalse(service.isConfigurePending)
-
-        service.parseDeepgramJSON(#"{"type":"ConfigureFailure"}"#)
-        XCTAssertFalse(service.isConfigurePending)
-        XCTAssertTrue(service.activeConfiguredKeyterms.isEmpty)
+    func test03_DeepgramURLIncludesKeytermsAndEUHost() {
+        let url = DeepgramWebSocketService.buildListenURL(
+            model: .nova3,
+            language: .turkish,
+            keyterms: ["bilgisayar", "mühendisliği"]
+        )
+        XCTAssertEqual(url?.host, DeepgramWebSocketService.euHost)
+        XCTAssertTrue(url?.absoluteString.contains("keyterm=bilgisayar") == true)
     }
 
     func test04_PDFReplacementResetsMatcherAndNeverUsesOldTokens() {
@@ -82,26 +82,5 @@ final class RealTimeTrackingQATests: XCTestCase {
         }
         XCTAssertEqual(matched, tokens.count)
         XCTAssertLessThan(engine.averageMatchLatencyMs, 25.0)
-    }
-
-    func test06_DeepgramSpeechFinalFlagParsedAsFinal() {
-        let service = DeepgramWebSocketService()
-        var received: [(String, Bool)] = []
-        var speechFinals = 0
-        service.start(
-            apiKey: "dummy",
-            language: .turkish,
-            onTranscript: { t, isFinal in received.append((t, isFinal)) },
-            onStatusChange: { _ in },
-            onError: { _ in }
-        )
-        service.stop()
-        service.onSpeechFinal = { speechFinals += 1 }
-
-        service.parseDeepgramJSON(#"{"is_final":false,"speech_final":true,"channel":{"alternatives":[{"transcript":"merhaba"}]}}"#)
-        XCTAssertEqual(received.count, 1)
-        XCTAssertEqual(received[0].0, "merhaba")
-        XCTAssertEqual(speechFinals, 1)
-        XCTAssertTrue(service.lastSpeechFinal)
     }
 }

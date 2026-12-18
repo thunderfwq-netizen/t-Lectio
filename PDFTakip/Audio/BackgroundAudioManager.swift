@@ -33,18 +33,10 @@ final class BackgroundAudioManager {
     private var interruptionEndedHandler: (() -> Void)?
     var errorHandler: ((String) -> Void)?
     private var isRunning = false
-    private let tapLock = NSLock()
-    private var _isTapInstalled = false
-    private var isTapInstalled: Bool {
-        get { tapLock.lock(); defer { tapLock.unlock() }; return _isTapInstalled }
-        set { tapLock.lock(); defer { tapLock.unlock() }; _isTapInstalled = newValue }
-    }
+    private var isTapInstalled = false
     private var sensitivityProfile: ClassroomSensitivityProfile = .ultraDistant
     private var hardwareNoiseSuppression = false
     private var lastLevelEmitTime: CFAbsoluteTime = 0
-    private(set) var lastAudioPreprocessMs: Double = 0.0
-    private(set) var lastAudioCaptureIntervalMs: Double = 0.0
-    private var lastCaptureCallbackAt: CFAbsoluteTime = 0
 
     init() {
         registerNotifications()
@@ -56,12 +48,16 @@ final class BackgroundAudioManager {
     }
 
     var hasMicrophonePermission: Bool {
-        AVAudioApplication.shared.recordPermission == .granted
+        AVAudioSession.sharedInstance().recordPermission == .granted
     }
 
     func requestMicrophonePermission() async -> Bool {
         if hasMicrophonePermission { return true }
-        return await AVAudioApplication.requestRecordPermission()
+        return await withCheckedContinuation { continuation in
+            AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                continuation.resume(returning: granted)
+            }
+        }
     }
 
     /// Uygulama ön plandayken "Başlat" butonuna dokunulduğunda çağrılır.
@@ -94,7 +90,10 @@ final class BackgroundAudioManager {
         levelHandler = nil
         lock.unlock()
 
-        detachSinkNodeIfNeeded()
+        if isTapInstalled {
+            audioEngine.inputNode.removeTap(onBus: 0)
+            isTapInstalled = false
+        }
         if audioEngine.isRunning {
             audioEngine.stop()
         }
@@ -130,16 +129,12 @@ final class BackgroundAudioManager {
         }
     }
 
-    private func detachSinkNodeIfNeeded() {
-        if isTapInstalled {
-            audioEngine.inputNode.removeTap(onBus: 0)
-            isTapInstalled = false
-        }
-    }
-
     private func installTapAndStart() throws {
         let inputNode = audioEngine.inputNode
-        detachSinkNodeIfNeeded()
+        if isTapInstalled {
+            inputNode.removeTap(onBus: 0)
+            isTapInstalled = false
+        }
 
         lock.lock()
         let hwVP = hardwareNoiseSuppression
@@ -158,20 +153,14 @@ final class BackgroundAudioManager {
         }
 
         inputNode.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
-            guard let self else { return }
+            guard let self = self else { return }
             self.lock.lock()
             let handler = self.bufferHandler
             let levelCb = self.levelHandler
             let profile = self.sensitivityProfile
             self.lock.unlock()
 
-            let dspStart = CFAbsoluteTimeGetCurrent()
-            if self.lastCaptureCallbackAt > 0 {
-                self.lastAudioCaptureIntervalMs = (dspStart - self.lastCaptureCallbackAt) * 1000.0
-            }
-            self.lastCaptureCallbackAt = dspStart
             let level = self.dspProcessor.processInPlace(buffer, sampleRate: format.sampleRate, profile: profile)
-            self.lastAudioPreprocessMs = (CFAbsoluteTimeGetCurrent() - dspStart) * 1000.0
             let now = CFAbsoluteTimeGetCurrent()
             if now - self.lastLevelEmitTime >= 0.08 {
                 self.lastLevelEmitTime = now
@@ -188,7 +177,6 @@ final class BackgroundAudioManager {
             isRunning = true
             lock.unlock()
         } catch {
-            detachSinkNodeIfNeeded()
             throw AudioEngineError.engineStartFailed(error.localizedDescription)
         }
     }
@@ -266,7 +254,10 @@ final class BackgroundAudioManager {
         }
 
         if reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {
-            detachSinkNodeIfNeeded()
+            if isTapInstalled {
+                audioEngine.inputNode.removeTap(onBus: 0)
+                isTapInstalled = false
+            }
             if audioEngine.isRunning {
                 audioEngine.stop()
             }

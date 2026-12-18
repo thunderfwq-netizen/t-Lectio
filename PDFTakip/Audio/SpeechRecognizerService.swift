@@ -146,14 +146,7 @@ final class SpeechRecognizerService {
             usingOnDevice = false
         }
 
-        let modeLabel: String
-        if usingOnDevice {
-            modeLabel = "Cihaz İçi (Çevrimdışı)"
-        } else if preferOnDevice {
-            modeLabel = "Apple Bulut (Cihaz İçi Model Yok)"
-        } else {
-            modeLabel = "Apple Bulut"
-        }
+        let modeLabel = usingOnDevice ? "Cihaz İçi (Çevrimdışı)" : "Apple Bulut"
         onStatusChange?(isRotation ? "Dinleniyor • \(modeLabel) (Oturum Yenilendi)" : "Dinleniyor • \(modeLabel)")
 
         let newTask = recognizer.recognitionTask(with: newRequest) { [weak self] result, error in
@@ -180,24 +173,7 @@ final class SpeechRecognizerService {
             }
 
             if let error = error {
-                // Y5: Sessizlik ("No speech detected" / kAFAssistantErrorDomain 1110, 203, 216, 1101, 1107) hata sayacını doldurup dinlemeyi kapatmasın
-                let nsErr = error as NSError
-                let isBenignSilence = [1110, 203, 216, 1101, 1107].contains(nsErr.code)
-                    || nsErr.localizedDescription.lowercased().contains("no speech")
-                if isBenignSilence {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                        guard let self = self, self.isActive else { return }
-                        self.requestLock.lock()
-                        let stillSame = (self.currentSessionID == newSessionID)
-                        self.requestLock.unlock()
-                        if stillSame {
-                            self.openNewRecognitionSession(isRotation: true)
-                        }
-                    }
-                    return
-                }
-
-                // Art arda gerçek hatalarda kademeli bekleme ve 8 denemelik güvenli üst sınır (sonsuz döngü engeli)
+                // Art arda hatalarda kademeli bekleme ve 8 denemelik güvenli üst sınır (sonsuz döngü engeli)
                 self.requestLock.lock()
                 self.consecutiveErrorCount += 1
                 let errCount = self.consecutiveErrorCount

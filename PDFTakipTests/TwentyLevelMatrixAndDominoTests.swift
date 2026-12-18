@@ -31,11 +31,13 @@ final class TwentyLevelMatrixAndDominoTests: XCTestCase {
         XCTAssertEqual(engine.processTranscript("gerç", isFinal: false, source: .deepgram, now: t0.addingTimeInterval(1.6))?.newWordIndex, 5)
     }
 
-    func testDeepgramKeytermsJSONHelperStillValid() {
-        let dg = DeepgramWebSocketService()
-        let json = DeepgramWebSocketService.buildConfigureKeytermsJSON(["edebiyat", "Tanpınar"])
-        XCTAssertNotNil(json)
-        dg.parseDeepgramJSON(#"{"type":"ConfigureSuccess"}"#)
-        XCTAssertFalse(dg.isConfigurePending)
+    func testDeepgramListenURLIncludesNova3Keyterms() {
+        let url = DeepgramWebSocketService.buildListenURL(
+            model: .nova3,
+            language: .turkish,
+            keyterms: ["edebiyat", "Tanpınar"]
+        )
+        XCTAssertNotNil(url)
+        XCTAssertTrue(url?.absoluteString.contains("keyterm=edebiyat") == true)
     }
 }

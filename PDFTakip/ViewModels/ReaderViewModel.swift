@@ -173,15 +173,8 @@ final class ReaderViewModel {
 
     // MARK: - Alt Modül Bağlantıları
     private func configureSpeechPipeline() {
-        speechPipeline.onTranscript = { [weak self] transcript, isFinal, source in
-            self?.handleIncomingTranscript(transcript, isFinal: isFinal, source: source)
-        }
-        speechPipeline.onAudioContinuityInterrupted = { [weak self] _ in
-            guard let self else { return }
-            self.matcher.notifyAudioDiscontinuity()
-            if !self.isNameAlertActive {
-                self.statusBanner = "Ağ yoğunluğu — konum güvenle yeniden hizalanıyor..."
-            }
+        speechPipeline.onTranscript = { [weak self] transcript in
+            self?.handleIncomingTranscript(transcript)
         }
         speechPipeline.onStatusChange = { [weak self] status in
             self?.transientBannerResetWorkItem?.cancel()
@@ -351,17 +344,11 @@ final class ReaderViewModel {
 
 
     // MARK: - Kelime Eşleştirme
-    private func handleIncomingTranscript(
-        _ transcript: String,
-        isFinal: Bool = true,
-        source: TranscriptSource = .unknown
-    ) {
+    private func handleIncomingTranscript(_ transcript: String) {
         guard extractedDoc != nil, Date() >= jumpCooldownUntil else { return }
-        let uiStart = CFAbsoluteTimeGetCurrent()
         stats.lastTranscriptPreview = String(transcript.suffix(56))
-        speechPipeline.recordSwiftUIPresentationLatencyMs((CFAbsoluteTimeGetCurrent() - uiStart) * 1000.0)
         let wasOffText = isOffTextSpeechDetected
-        guard let update = matcher.processTranscript(transcript, isFinal: isFinal, source: source) else {
+        guard let update = matcher.processTranscript(transcript) else {
             let nowOffText = (matcher.trackingState == .offTextSpeech)
             if nowOffText != isOffTextSpeechDetected {
                 isOffTextSpeechDetected = nowOffText
