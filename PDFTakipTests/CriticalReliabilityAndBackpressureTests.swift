@@ -149,11 +149,11 @@ final class CriticalReliabilityAndBackpressureTests: XCTestCase {
         }
         let engine = WordMatcherEngine()
         engine.configure(tokens: tokensA, localeIdentifier: "tr_TR")
-        XCTAssertEqual(engine.processTranscript("birinci kitap", source: .deepgram)?.newWordIndex, 1)
+        XCTAssertEqual(engine.processTranscript("birinci kitap", isFinal: true, source: .deepgram)?.newWordIndex, 1)
 
         engine.configure(tokens: tokensB, localeIdentifier: "tr_TR")
-        XCTAssertNil(engine.processTranscript("metni", source: .deepgram))
-        XCTAssertEqual(engine.processTranscript("farkli belge", source: .deepgram)?.newWordIndex, 1)
+        XCTAssertNil(engine.processTranscript("metni", isFinal: true, source: .deepgram))
+        XCTAssertEqual(engine.processTranscript("farkli belge", isFinal: true, source: .deepgram)?.newWordIndex, 1)
     }
 
     // 10. WebSocket reconnect during active audio triggers immediate recovery only when active & closed
@@ -229,13 +229,13 @@ final class CriticalReliabilityAndBackpressureTests: XCTestCase {
         }
         let engine = WordMatcherEngine()
         engine.configure(tokens: tokens, startIndex: 0, lookaheadWindow: 10, localeIdentifier: "tr_TR")
-        _ = engine.processTranscript("giris cumlesi", source: .deepgram)
+        _ = engine.processTranscript("giris cumlesi", isFinal: true, source: .deepgram)
 
         // Ses kaybı bildirimi -> recoveringFromStall + pending sıçrama temizliği
         engine.notifyAudioDiscontinuity()
         XCTAssertEqual(engine.trackingState, .recoveringFromStall)
         // Uzak tek kelimeyle güvensiz sıçrama yapmamalı
-        let jump = engine.processTranscript("uzakkelime", source: .deepgram)
+        let jump = engine.processTranscript("uzakkelime", isFinal: true, source: .deepgram)
         XCTAssertNil(jump, "Ses kaybı sonrası bağlamsız uzak tek kelimeyle imleç sıçramamalı")
     }
 
