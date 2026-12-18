@@ -47,7 +47,7 @@ final class DeepgramReconnectTests: XCTestCase {
     func testHiddenDiagnosticsDefaultsOffAndMachMemoryPositive() {
         let settings = AppSettings()
         XCTAssertFalse(settings.showHiddenDiagnosticsHUD)
-        let memMB = LiveDiagnosticsMonitor.currentMemoryFootprintMB()
+        let memMB = LiveDiagnosticsMonitor.currentPhysicalMemoryMB()
         XCTAssertGreaterThan(memMB, 0.0)
     }
 }
