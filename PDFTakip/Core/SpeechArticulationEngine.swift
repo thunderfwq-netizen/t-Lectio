@@ -5,7 +5,6 @@ struct ActiveSpeakerArticulationProfile: Equatable {
     var hasRhotacism: Bool = false      // r -> y / l / v / ğ (peltek R)
     var hasSigmatism: Bool = false      // s / ş / z / c / ç -> t / d / f (peltek S/Ş/Z)
     var hasHeavyElision: Bool = false   // sık harf / hece yutma
-    var hasLetterConfusion: Bool = false // b-d, p-b, m-n, komşu harf yer değiştirme
 }
 
 /// Oturum boyunca doğrulanan eşleşmelerden konuşmacının peltek veya harf yutma eğilimini öğrenir.
@@ -14,14 +13,12 @@ struct SpeakerArticulationTracker {
     private(set) var rhotacismHits: Int = 0
     private(set) var sigmatismHits: Int = 0
     private(set) var elisionHits: Int = 0
-    private(set) var letterConfusionHits: Int = 0
 
     var activeProfile: ActiveSpeakerArticulationProfile {
         ActiveSpeakerArticulationProfile(
             hasRhotacism: rhotacismHits >= 2,
             hasSigmatism: sigmatismHits >= 2,
-            hasHeavyElision: elisionHits >= 2,
-            hasLetterConfusion: letterConfusionHits >= 2
+            hasHeavyElision: elisionHits >= 2
         )
     }
 
@@ -29,7 +26,6 @@ struct SpeakerArticulationTracker {
         rhotacismHits = 0
         sigmatismHits = 0
         elisionHits = 0
-        letterConfusionHits = 0
     }
 
     mutating func observeConfirmedMatch(spoken: String, target: String) {
@@ -60,28 +56,6 @@ struct SpeakerArticulationTracker {
                 sigmatismHits = min(50, sigmatismHits + 1)
             }
         }
-
-        // Ayna harf (b-d, p-b, p-d, m-n) veya komşu harf yer değiştirme (transpozisyon) tespiti
-        let sArr = Array(spoken)
-        let tArr = Array(target)
-        if sArr.count == tArr.count {
-            let mirrorSet: [(Character, Character)] = [("b", "d"), ("p", "b"), ("p", "d"), ("m", "n"), ("p", "q"), ("b", "q")]
-            var mirrorDiffs = 0
-            var swapDetected = false
-            for idx in 0..<sArr.count {
-                if sArr[idx] != tArr[idx] {
-                    if mirrorSet.contains(where: { ($0.0 == sArr[idx] && $0.1 == tArr[idx]) || ($0.1 == sArr[idx] && $0.0 == tArr[idx]) }) {
-                        mirrorDiffs += 1
-                    }
-                    if idx + 1 < sArr.count && sArr[idx] == tArr[idx + 1] && sArr[idx + 1] == tArr[idx] {
-                        swapDetected = true
-                    }
-                }
-            }
-            if mirrorDiffs >= 1 || swapDetected {
-                letterConfusionHits = min(50, letterConfusionHits + 1)
-            }
-        }
     }
 }
 
@@ -108,30 +82,28 @@ enum SpeechArticulationEngine {
         spoken: String,
         target: String,
         profile: SpeechToleranceProfile,
-        speakerProfile: ActiveSpeakerArticulationProfile = ActiveSpeakerArticulationProfile(),
-        tuning: SpeechToleranceTuning = .balanced
+        speakerProfile: ActiveSpeakerArticulationProfile = ActiveSpeakerArticulationProfile()
     ) -> Double {
         if spoken == target { return 1.0 }
         guard !spoken.isEmpty, !target.isEmpty else { return 0.0 }
 
-        // Standart profilde veya hem harf karıştırma hem telaffuz toleransı kapalıysa yalnızca temel fonetik iskelet kullanılır
-        guard profile != .standard, (tuning.letterConfusionEnabled || tuning.mispronunciationEnabled) else {
+        // Standart profilde yalnızca mevcut temel benzerlik + temel fonetik iskelet kullanılır
+        guard profile != .standard else {
             return TextNormalizer.phoneticSimilarity(spoken, target)
         }
 
         // Çok kısa kelimelerde veya aşırı uzunluk farkında yanlış sıçramayı önle
-        guard spoken.count >= 3, target.count >= 3 else { return 0.0 }
-        if target.count == 3 && spoken.count != 3 { return 0.0 }
+        guard spoken.count >= 3, target.count >= 4 else { return 0.0 }
         let lengthRatio = Double(spoken.count) / Double(target.count)
         let minRatio = (profile == .maximum) ? 0.46 : 0.52
         guard lengthRatio >= minRatio && lengthRatio <= 1.38 else { return 0.0 }
 
         // Katman 1: Günlük Türkçe daralma / harf yutma normalizasyonu (örn. "geliyorum" <-> "geliyom", "yapacağım" <-> "yapcam")
-        let normSpoken = tuning.mispronunciationEnabled ? normalizeColloquialElision(spoken) : spoken
-        let normTarget = tuning.mispronunciationEnabled ? normalizeColloquialElision(target) : target
+        let normSpoken = normalizeColloquialElision(spoken)
+        let normTarget = normalizeColloquialElision(target)
         let scaleFactor = (profile == .maximum) ? 0.97 : 0.95
 
-        if tuning.mispronunciationEnabled && normSpoken == normTarget && normTarget.count >= 3 {
+        if normSpoken == normTarget && normTarget.count >= 3 {
             return 0.96
         }
 
@@ -140,17 +112,15 @@ enum SpeechArticulationEngine {
             spoken: spoken,
             target: target,
             profile: profile,
-            speakerProfile: speakerProfile,
-            tuning: tuning
+            speakerProfile: speakerProfile
         )
         let weightedColloquial: Double
-        if tuning.mispronunciationEnabled && (normSpoken != spoken || normTarget != target) {
+        if normSpoken != spoken || normTarget != target {
             weightedColloquial = weightedArticulatorySimilarity(
                 spoken: normSpoken,
                 target: normTarget,
                 profile: profile,
-                speakerProfile: speakerProfile,
-                tuning: tuning
+                speakerProfile: speakerProfile
             )
         } else {
             weightedColloquial = 0.0
@@ -158,28 +128,13 @@ enum SpeechArticulationEngine {
 
         // Katman 3: Uzun kelimelerde (7+ harf) çoklu harf/hece yutma için sıralı ünsüz iskeleti kontrolü
         let skeletonScore: Double
-        if tuning.mispronunciationEnabled && target.count >= 7 && spoken.count >= 4 {
+        if target.count >= 7 && spoken.count >= 4 {
             skeletonScore = elidedConsonantSkeletonScore(spoken: normSpoken, target: normTarget)
         } else {
             skeletonScore = 0.0
         }
 
-        // Katman 4: Uzun kelimelerde kök doğru okunup son 1-2 ek harfi yanlış telaffuz edildiyse (örn. "okuyordu" <-> "okuyorda")
-        let rootScore: Double
-        if tuning.mispronunciationEnabled && spoken.count >= 5 && target.count >= 5 {
-            let sharedPrefix = zip(spoken, target).prefix(while: { $0 == $1 }).count
-            let maxLen = max(spoken.count, target.count)
-            let ratio = Double(sharedPrefix) / Double(maxLen)
-            if sharedPrefix >= 5 && ratio >= 0.68 {
-                rootScore = min(0.90, 0.74 + (ratio * 0.16))
-            } else {
-                rootScore = 0.0
-            }
-        } else {
-            rootScore = 0.0
-        }
-
-        let best = max(weightedRaw, weightedColloquial, skeletonScore, rootScore)
+        let best = max(weightedRaw, weightedColloquial, skeletonScore)
         return min(0.98, best * scaleFactor)
     }
 
@@ -215,8 +170,7 @@ enum SpeechArticulationEngine {
         spoken: String,
         target: String,
         profile: SpeechToleranceProfile,
-        speakerProfile: ActiveSpeakerArticulationProfile,
-        tuning: SpeechToleranceTuning = .balanced
+        speakerProfile: ActiveSpeakerArticulationProfile
     ) -> Double {
         let sChars = Array(spoken)
         let tChars = Array(target)
@@ -230,13 +184,6 @@ enum SpeechArticulationEngine {
             return base
         }()
 
-        let transpositionCost: Double = {
-            var base = (profile == .maximum) ? 0.24 : 0.30
-            if speakerProfile.hasLetterConfusion { base -= 0.05 }
-            return max(0.16, base)
-        }()
-
-        var prevPrev = [Double](repeating: 0.0, count: n + 1)
         var prev = [Double](repeating: 0.0, count: n + 1)
         var curr = [Double](repeating: 0.0, count: n + 1)
 
@@ -262,35 +209,21 @@ enum SpeechArticulationEngine {
                     spoken: sc,
                     target: tc,
                     profile: profile,
-                    speakerProfile: speakerProfile,
-                    tuning: tuning
+                    speakerProfile: speakerProfile
                 )
-                let delFromTargetCost = tuning.mispronunciationEnabled
-                    ? targetElisionCost(droppedChar: tc, isInitial: j == 1, baseWeakCost: elisionDiscount)
-                    : 0.95
-                // Tekrarlanan harf (kekeleme: "kkkitap") veya ünsüz kümesi içine ünlü türemesi ("tren"->"tiren", "spor"->"sıpor")
-                let isRepeatedChar = (i > 1 && sc == sChars[i - 2])
-                let isEpentheticVowel = tuning.mispronunciationEnabled
-                    && turkishVowels.contains(sc)
-                    && i > 1 && i < m
-                    && !turkishVowels.contains(sChars[i - 2])
-                    && !turkishVowels.contains(sChars[i])
-                let insInSpokenCost: Double = isRepeatedChar ? 0.30 : (isEpentheticVowel ? (profile == .maximum ? 0.22 : 0.28) : 0.95)
+                let delFromTargetCost = targetElisionCost(
+                    droppedChar: tc,
+                    isInitial: j == 1,
+                    baseWeakCost: elisionDiscount
+                )
+                let insInSpokenCost: Double = (i > 1 && sc == sChars[i - 2]) ? 0.30 : 0.95
 
-                var best = min(
+                curr[j] = min(
                     prev[j - 1] + subCost,
                     curr[j - 1] + delFromTargetCost,
                     prev[j] + insInSpokenCost
                 )
-
-                // Komşu harf yer değiştirme (Damerau-Levenshtein transpozisyonu: örn. "kitap" <-> "kiatp", "yaprak" <-> "yarpak")
-                if tuning.letterConfusionEnabled && i > 1 && j > 1 && sc == tChars[j - 2] && sChars[i - 2] == tc {
-                    best = min(best, prevPrev[j - 2] + transpositionCost)
-                }
-
-                curr[j] = best
             }
-            swap(&prevPrev, &prev)
             swap(&prev, &curr)
         }
 
@@ -320,8 +253,7 @@ enum SpeechArticulationEngine {
         spoken s: Character,
         target t: Character,
         profile: SpeechToleranceProfile,
-        speakerProfile: ActiveSpeakerArticulationProfile,
-        tuning: SpeechToleranceTuning = .balanced
+        speakerProfile: ActiveSpeakerArticulationProfile
     ) -> Double {
         if s == t { return 0.0 }
 
@@ -344,36 +276,16 @@ enum SpeechArticulationEngine {
             return 0.45
         }
 
-        // 3. Klasik Türkçe ötümlü/ötümsüz akustik çiftler (p-b, t-d, k-g, m-n vb.)
+        // 3. Klasik Türkçe ötümlü/ötümsüz akustik çiftler
         let acousticPairs: [(Character, Character)] = [
             ("p", "b"), ("t", "d"), ("k", "g"), ("ç", "c"),
             ("ş", "s"), ("z", "s"), ("f", "v"), ("m", "n"), ("j", "ş"), ("j", "c")
         ]
         for (a, b) in acousticPairs {
             if (s == a && t == b) || (s == b && t == a) {
-                var cost = 0.24
-                if speakerProfile.hasLetterConfusion && (a == "p" || a == "m" || a == "t") {
-                    cost -= 0.04
-                }
-                return cost
+                return 0.24
             }
         }
-
-        // 3.5 Görsel / Ayna Harf Karıştırma Çiftleri (disleksi & hızlı okuma: b-d, p-d, p-q, b-q, p-g, u-n)
-        if tuning.letterConfusionEnabled {
-            let mirrorPairs: [(Character, Character)] = [
-                ("b", "d"), ("p", "d"), ("p", "q"), ("b", "q"), ("p", "g"), ("u", "n")
-            ]
-            for (a, b) in mirrorPairs {
-                if (s == a && t == b) || (s == b && t == a) {
-                    var cost = (profile == .maximum) ? 0.20 : 0.25
-                    if speakerProfile.hasLetterConfusion { cost -= 0.05 }
-                    return cost
-                }
-            }
-        }
-
-        guard tuning.mispronunciationEnabled else { return 1.0 }
 
         // 4. Peltek R (Rhotacism): r <-> y, l, v, w, ğ
         let rhotacismSet: Set<Character> = ["y", "l", "v", "w", "ğ"]

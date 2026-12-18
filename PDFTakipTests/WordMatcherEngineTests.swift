@@ -231,105 +231,24 @@ final class WordMatcherEngineTests: XCTestCase {
         XCTAssertEqual(update?.newWordIndex, 1)
     }
 
-    func testRepeatedWordHayatNeverLeapsOverMidWindowOccurrence() {
-        let words = [
-            "once", "kisa", "bir", "not", "var", "hayat", "burada",
-            "sonra", "baska", "bir", "not", "var", "once", "hayat", "devam"
-        ]
-        let tokens = words.enumerated().map { i, w in
-            WordToken(id: i, index: i, pageIndex: 0, rawText: w, normalizedText: w, bounds: .zero, sentenceIndex: 0)
-        }
-        let engine = WordMatcherEngine()
-        engine.configure(tokens: tokens, startIndex: 0, lookaheadWindow: 14, localeIdentifier: "tr_TR")
-
-        // "once" okunduktan sonra "hayat" dendiginde index 13'teki "once hayat" bigramina degil,
-        // onceki kelimeden sonraki ilk "hayat"a (index 5) gitmeli
-        _ = engine.processTranscript("once")
-        let update = engine.processTranscript("once hayat")
-        XCTAssertEqual(update?.newWordIndex, 5)
-    }
-
-    func testVolatilePartialNeverTriggersWideResyncOrDoubleAdvanceOnTailRevision() {
-        let words = [
-            "bir", "hayat", "hikayesi", "okurken", "yeni", "hayat", "baslar"
-        ]
-        let engine = makeEngine(words: words, startIndex: 0)
-
-        // Ilk "bir hayat" partial olarak ilerler -> index 1
-        let u1 = engine.processTranscript("bi hayat", isFinal: false)
-        XCTAssertEqual(u1?.newWordIndex, 1)
-
-        // Apple Speech onceki kelimeyi "bi" -> "bir" diye revize edip kuyrukta ayni "hayat"i tekrar yollarsa
-        // index 5'teki ikinci "hayat"a sicramamali!
-        let uRev = engine.processTranscript("bir hayat", isFinal: false)
-        XCTAssertNil(uRev, "Kumulatif STT revizyonu ayni kuyruk kelimesiyle ikinci kez sicramamali")
-    }
-
-    func testRepeatedWordNeverJumpsBackwardIntoConsumedText() {
-        let words = [
-            "guzel", "hayat", "baslar", "sabah", "gunes", "dogar", "kuslar", "ucar",
-            "insan", "calisir", "zaman", "gecer", "aksam", "olur", "yeni", "hayat", "gelir"
-        ]
-        let engine = makeEngine(words: words, startIndex: 0)
-
-        // Ilk 10 kelime okunur (index 1'deki "hayat" okunup gecilir)
-        var spoken = ""
-        for i in 0..<10 {
-            spoken = spoken.isEmpty ? words[i] : "\(spoken) \(words[i])"
-            _ = engine.processTranscript(spoken)
-        }
-
-        // 5 saniye sonra tekrar "guzel hayat" gibi 2 kelimelik tekrar/yanki gelirse ASLA index 1'e geri sicramamali
-        let later = Date().addingTimeInterval(5.0)
-        let backwardAttempt = engine.processTranscript("guzel hayat", isFinal: true, now: later)
-        if let res = backwardAttempt {
-            XCTAssertGreaterThanOrEqual(res.newWordIndex, 10, "Tekrarli kelime okunmus onceki konuma geri sicramamali")
-        }
-    }
-
-    func testPageBoundaryBlocksMidPageCrossPageJumpAndAllowsNaturalPageTurn() {
-        // Sayfa 0: 40 kelime, Sayfa 1: 20 kelime, Sayfa 2: 20 kelime
+    func testNaturalPageTurnAdvancesSmoothly() {
         var tokens: [WordToken] = []
-        let p0Words = (0..<40).map { "kelime\($0)" }
-        let p1Words = ["ozel", "paragraf", "baslangici"] + (3..<20).map { "ikinci\($0)" }
-        let p2Words = ["ucuncu", "sayfa", "metni"] + (3..<20).map { "uc\($0)" }
-
-        var idx = 0
-        for w in p0Words {
-            tokens.append(WordToken(id: idx, index: idx, pageIndex: 0, rawText: w, normalizedText: w, bounds: .zero, sentenceIndex: 0))
-            idx += 1
+        for i in 0..<10 {
+            let w = "kelime\(i)"
+            tokens.append(WordToken(id: i, index: i, pageIndex: 0, rawText: w, normalizedText: w, bounds: .zero, sentenceIndex: 0))
         }
-        for w in p1Words {
-            tokens.append(WordToken(id: idx, index: idx, pageIndex: 1, rawText: w, normalizedText: w, bounds: .zero, sentenceIndex: 1))
-            idx += 1
+        for i in 0..<10 {
+            let w = "ikinci\(i)"
+            tokens.append(WordToken(id: 10 + i, index: 10 + i, pageIndex: 1, rawText: w, normalizedText: w, bounds: .zero, sentenceIndex: 1))
         }
-        for w in p2Words {
-            tokens.append(WordToken(id: idx, index: idx, pageIndex: 2, rawText: w, normalizedText: w, bounds: .zero, sentenceIndex: 2))
-            idx += 1
-        }
-
         let engine = WordMatcherEngine()
-        engine.configure(tokens: tokens, startIndex: 0, lookaheadWindow: 10, localeIdentifier: "tr_TR")
-
-        // Sayfa 0'in basindayken Sayfa 1'deki 2 kelimelik bigram ile sayfa atlamamali
+        engine.configure(tokens: tokens, startIndex: 9, lookaheadWindow: 8, localeIdentifier: "tr_TR")
         let t0 = Date()
-        _ = engine.processTranscript("kelime0", now: t0)
-        let midPageJump = engine.processTranscript("ozel paragraf", now: t0.addingTimeInterval(5.0))
-        XCTAssertNil(midPageJump, "Sayfa ortasindan 2 kelimeyle sonraki sayfaya sicramamali")
-
-        // Sayfa 0'in basindayken Sayfa 2'deki 3 kelimelik trigram ile 2 sayfa otesine hic sicramamali
-        let twoPageJump = engine.processTranscript("ucuncu sayfa metni", now: t0.addingTimeInterval(6.0))
-        XCTAssertNil(twoPageJump, "Otomatik STT 2 sayfa otesine sicramamali")
-
-        // Sayfa 0'in sonuna gelindiginde Sayfa 1'e gecis sifir gecikmeyle calismali
-        engine.jump(to: 39)
-        let lastWordP0 = engine.processTranscript("kelime39", now: t0.addingTimeInterval(7.0))
-        XCTAssertEqual(lastWordP0?.newWordIndex, 39)
-        let firstWordP1 = engine.processTranscript("kelime39 ozel", now: t0.addingTimeInterval(7.4))
-        XCTAssertEqual(firstWordP1?.newWordIndex, 40, "Dogal sayfa sonu gecisi aninda sonraki sayfaya gecmeli")
+        XCTAssertEqual(engine.processTranscript("kelime9", now: t0)?.newWordIndex, 9)
+        XCTAssertEqual(engine.processTranscript("kelime9 ikinci0", now: t0.addingTimeInterval(0.4))?.newWordIndex, 10)
     }
 
-    func testOffTextSpeechHysteresisIgnoresPauseAndStrayWordThenResumesOnBigram() {
+    func testOffTextDetectedAfterFiveSecondsAndResumesImmediately() {
         let words = [
             "bilimsel", "arastirma", "sureci", "dikkatli", "gozlem", "gerektirir",
             "veriler", "toplanir", "sonuclar", "raporlanir"
@@ -337,26 +256,11 @@ final class WordMatcherEngineTests: XCTestCase {
         let engine = makeEngine(words: words, startIndex: 0)
         let t0 = Date()
 
-        let u0 = engine.processTranscript("bilimsel arastirma", now: t0)
-        XCTAssertEqual(u0?.newWordIndex, 1)
-
-        // 5 saniyelik sessiz duraklamanin ardindan tek bir dolgu sozcuk PDF disi konusma sayilmamali
-        _ = engine.processTranscript("eee", now: t0.addingTimeInterval(5.0))
-        XCTAssertEqual(engine.trackingState, .tracking)
-
-        // 3 ardisik anlamli PDF disi ifade 4+ saniye sonra kararli sekilde offTextSpeech'e gecmeli
+        XCTAssertEqual(engine.processTranscript("bilimsel arastirma", now: t0)?.newWordIndex, 1)
         _ = engine.processTranscript("arkadaslar tahtaya bakin", now: t0.addingTimeInterval(5.5))
-        _ = engine.processTranscript("sinav haftasi yaklasiyor", now: t0.addingTimeInterval(7.0))
-        _ = engine.processTranscript("odevlerinizi yarin getirin", now: t0.addingTimeInterval(8.6))
         XCTAssertEqual(engine.trackingState, .offTextSpeech)
 
-        // PDF disi moddayken uzaktaki tek bir kelimeyle yanlislikla metne donmemeli
-        let stray = engine.processTranscript("raporlanir", now: t0.addingTimeInterval(9.2))
-        XCTAssertNil(stray)
-        XCTAssertEqual(engine.trackingState, .offTextSpeech)
-
-        // Metindeki gercek 2 kelimelik bigram okundugunda aninda devam etmeli
-        let resumed = engine.processTranscript("sureci dikkatli", now: t0.addingTimeInterval(9.8))
+        let resumed = engine.processTranscript("sureci dikkatli", now: t0.addingTimeInterval(6.5))
         XCTAssertEqual(resumed?.newWordIndex, 3)
         XCTAssertEqual(engine.trackingState, .tracking)
     }

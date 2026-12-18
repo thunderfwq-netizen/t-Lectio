@@ -303,7 +303,7 @@ final class DeepgramWebSocketService {
         self.apiKey = apiKey
         self.language = language
         self.model = model
-        self.keyterms = Array(keyterms.prefix(45))
+        self.keyterms = Array(keyterms.prefix(35))
         self.onTranscript = onTranscript
         self.onStatusChange = onStatusChange
         self.onError = onError

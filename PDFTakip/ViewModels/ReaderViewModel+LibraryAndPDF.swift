@@ -262,7 +262,7 @@ extension ReaderViewModel {
         extractedDoc = doc
         pdfDocument = pdf
         pendingFailedOCRPages = doc.failedOCRPages
-        documentKeyterms = TextNormalizer.extractKeyterms(from: doc.tokens, limit: 45)
+        documentKeyterms = TextNormalizer.extractKeyterms(from: doc.tokens, limit: 35)
         speechPipeline.prewarmDeepgramIfNeeded(settings: settings)
         persistence.saveLastOpenedDocument(documentID: doc.documentID, fileName: doc.fileName, localURL: doc.localURL)
 
@@ -284,7 +284,6 @@ extension ReaderViewModel {
             classroomMode: settings.classroomModeEnabled,
             wideResyncEnabled: settings.wideResyncEnabled,
             speechTolerance: settings.speechTolerance,
-            toleranceTuning: settings.customTolerance,
             localeIdentifier: settings.speechLanguage.rawValue
         )
 

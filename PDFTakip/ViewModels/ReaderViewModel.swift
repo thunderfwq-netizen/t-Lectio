@@ -336,7 +336,7 @@ final class ReaderViewModel {
         speechPipeline.start(
             settings: settings,
             documentKeyterms: documentKeyterms,
-            initialContextualHints: upcomingWords(limit: 45)
+            initialContextualHints: upcomingWords(limit: 35)
         )
     }
 
@@ -457,16 +457,14 @@ final class ReaderViewModel {
 
     func upcomingWords(limit: Int) -> [String] {
         guard let tokens = extractedDoc?.tokens, !tokens.isEmpty else { return [] }
-        return TextNormalizer.extractUpcomingKeyterms(
-            from: tokens,
-            startIndex: currentWordIndex,
-            scanLength: max(limit * 4, 180),
-            limit: limit
-        )
+        let start = max(0, currentWordIndex)
+        let end = min(tokens.count, start + limit)
+        guard start < end else { return [] }
+        return tokens[start..<end].map(\.rawText)
     }
 
     func pushContextualHints() {
-        speechPipeline.updateContextualHints(upcomingWords(limit: 45))
+        speechPipeline.updateContextualHints(upcomingWords(limit: 35))
     }
 
     // MARK: - Dokunarak Atlama

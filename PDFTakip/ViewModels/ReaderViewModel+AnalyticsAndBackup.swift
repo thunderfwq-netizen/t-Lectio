@@ -57,8 +57,7 @@ extension ReaderViewModel {
             lookahead: newSettings.lookaheadWindowSize,
             classroomMode: newSettings.classroomModeEnabled,
             wideResyncEnabled: newSettings.wideResyncEnabled,
-            speechTolerance: newSettings.speechTolerance,
-            toleranceTuning: newSettings.customTolerance
+            speechTolerance: newSettings.speechTolerance
         )
 
         if languageChanged, let doc = extractedDoc {
@@ -69,7 +68,6 @@ extension ReaderViewModel {
                 classroomMode: newSettings.classroomModeEnabled,
                 wideResyncEnabled: newSettings.wideResyncEnabled,
                 speechTolerance: newSettings.speechTolerance,
-                toleranceTuning: newSettings.customTolerance,
                 localeIdentifier: newSettings.speechLanguage.rawValue
             )
         }
@@ -254,7 +252,6 @@ extension ReaderViewModel {
             classroomMode: settings.classroomModeEnabled,
             wideResyncEnabled: settings.wideResyncEnabled,
             speechTolerance: settings.speechTolerance,
-            toleranceTuning: settings.customTolerance,
             localeIdentifier: settings.speechLanguage.rawValue
         )
         // F-01: Manuel OCR düzeltmesini kalıcı OCR önbelleğine yaz (kapat-aç sonrası korunur)

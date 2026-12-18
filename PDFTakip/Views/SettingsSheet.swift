@@ -405,9 +405,9 @@ struct SettingsSheet: View {
         case .standard:
             return "Standart"
         case .articulatory:
-            return "Uyarlanabilir • \(draftSettings.customTolerance.activeModuleCount)/3 modül"
+            return "Peltek & Harf Yutma"
         case .maximum:
-            return "Yüksek Tolerans • Tam Koruma"
+            return "Maksimum Destek"
         }
     }
 
@@ -624,20 +624,6 @@ private struct AdvancedSettingsSubpage: View {
                     }
                 } label: {
                     SettingsRowLabel("Telaffuz Profili", systemImage: "waveform.and.magnifyingglass", color: .blue)
-                }
-
-                if draftSettings.speechTolerance == .articulatory {
-                    NavigationLink {
-                        CustomToleranceSettingsSubpage(draftSettings: $draftSettings)
-                    } label: {
-                        SettingsNavRow(
-                            title: "Özelleştirilebilir Tolerans",
-                            subtitle: "\(draftSettings.customTolerance.activeModuleCount)/3 modül • %\(Int(round(draftSettings.customTolerance.strictnessLevel * 100)))",
-                            systemImage: "slider.vertical.3",
-                            color: .orange
-                        )
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
                 Toggle(isOn: $draftSettings.enableHardwareNoiseSuppression) {
@@ -859,90 +845,4 @@ private struct BackupSettingsSubpage: View {
             }
         }
     }
-}
-
-// MARK: - Alt Sayfa 3.5: Özelleştirilebilir Tolerans (Tek Kumanda Paneli)
-private struct CustomToleranceSettingsSubpage: View {
-    @Binding var draftSettings: AppSettings
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle(isOn: $draftSettings.customTolerance.letterConfusionEnabled) {
-                    SettingsRowLabel("Harf Karıştırma (b-d, p-b)", systemImage: "character.book.closed.fill", color: .indigo)
-                }
-
-                Toggle(isOn: $draftSettings.customTolerance.mispronunciationEnabled) {
-                    SettingsRowLabel("Yanlış Telaffuz ve Peltek", systemImage: "waveform.badge.magnifyingglass", color: .blue)
-                }
-
-                Toggle(isOn: $draftSettings.customTolerance.wordSkipResilienceEnabled) {
-                    SettingsRowLabel("Kelime Atlama Koruması", systemImage: "forward.end.fill", color: .orange)
-                }
-
-                if draftSettings.customTolerance.wordSkipResilienceEnabled {
-                    Stepper(value: $draftSettings.customTolerance.maxSkippedWords, in: 1...4) {
-                        HStack {
-                            Text("Maks. Atlanan Kelime")
-                            Spacer()
-                            Text("\(draftSettings.customTolerance.maxSkippedWords) kelime")
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-            } header: {
-                Text("Akıllı Koruma Modülleri")
-            } footer: {
-                Text("Yalnızca ihtiyacın olan modülleri açık bırakarak motoru kendi okuma tarzına göre birebir ayarlayabilirsin.")
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Eşleşme Hassasiyeti")
-                        Spacer()
-                        Text("%\(Int(round(draftSettings.customTolerance.strictnessLevel * 100)))")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(value: $draftSettings.customTolerance.strictnessLevel, in: 0.65...0.92, step: 0.02)
-                    HStack {
-                        Text("Daha Esnek")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("Daha Katı")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 2)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("PDF Dışı Konuşma Eşiği")
-                        Spacer()
-                        Text(String(format: "%.1f sn", draftSettings.customTolerance.offTextDelaySeconds))
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    Slider(value: $draftSettings.customTolerance.offTextDelaySeconds, in: 2.0...8.0, step: 0.5)
-                }
-                .padding(.vertical, 2)
-            } header: {
-                Text("İnce Ayarlar")
-            } footer: {
-                Text("Düşük hassasiyet zor telaffuzlarda daha rahat ilerler; yüksek hassasiyet yanlış sıçramalara karşı daha katı davranır.")
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .formStyle(.grouped)
-        .navigationTitle("Özelleştirilebilir Tolerans")
-        .navigationBarTitleDisplayMode(.inline)
-
-    }
-
 }
