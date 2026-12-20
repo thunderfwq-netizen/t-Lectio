@@ -1,6 +1,10 @@
 <div align="center">
 
-<img alt="t'Lectio — Real-Time Voice-Driven PDF Reading Assistant" src=".github/assets/hero-dark.png" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark-en.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light-en.png">
+  <img alt="t'Lectio — Real-Time Audio-Based PDF Reading Assistant" src=".github/assets/hero-dark-en.png" width="100%">
+</picture>
 
 <br/>
 <br/>
@@ -19,8 +23,8 @@
 <br/>
 
 **[Features](#features)** &nbsp;·&nbsp;
-**[Architecture](#architecture)** &nbsp;·&nbsp;
-**[Engines & Profiles](#comparison)** &nbsp;·&nbsp;
+**[How It Works](#architecture)** &nbsp;·&nbsp;
+**[Engine & Profiles](#comparison)** &nbsp;·&nbsp;
 **[Setup](#setup)** &nbsp;·&nbsp;
 **[Tests](#tests)** &nbsp;·&nbsp;
 **[Privacy](#privacy)**
@@ -30,17 +34,17 @@
 ---
 
 > [!TIP]
-> **Start offline with zero setup:** `t'Lectio` works out of the box with Apple On-Device Speech Recognition and the built-in iOS dictionary — no API key required. Whenever you want cloud-grade accuracy or AI word explanations, you can securely add keys for your chosen engine right inside the app.
+> **Get started offline with zero setup:** `t'Lectio` works directly without any API keys, thanks to Apple’s on-device speech recognition and the built-in iOS dictionary. When you need cloud-based accuracy or AI-powered word definitions, you can securely add the key for your chosen engine with a single tap right from within the app.
 
 ## 🎯 Why t'Lectio?
 
-Built for lectures, 900+ seat amphitheaters, seminars, and long PDF reading sessions so you never lose your line when you look away — and never miss your turn when called on:
+Designed to help you keep up with the speaker in lectures, 900+-seat auditoriums, seminars, or while reading long PDFs; to find the line you left off when you take your eyes off the text; and to ensure you don’t miss your turn when it comes:
 
-- **Millisecond-level visual tracking:** Custom `CALayer` highlight overlay on top of `PDFKit` with zero annotation overhead and a 3-second manual scroll guard.
-- **Resilient to off-text speech:** When the speaker digresses from the PDF to explain a concept, tracking holds steady and automatically re-locks as soon as they return to the text.
-- **Large Amphitheater Mode (900+ Seats):** A standalone toggleable special mode tuned for high-ceiling, echoing halls — activates ultra-distant audio gain, echo resilience, a 10-second trigger buffer, and 4-pulse vibration alerts, restoring your previous personal settings when turned off.
-- **Full support for scanned PDFs:** Automatically turns image-only documents into searchable text with a thermal- and battery-aware **Vision OCR** pipeline.
-- **Stays with you across apps:** Keep following via the floating **Mini Card (PiP)** while using other apps, and jump right back with haptic and notification alerts when your name or trigger keyword is spoken.
+- **Millisecond-level visual tracking:** A custom `CALayer` highlight layer running on `PDFKit` with zero annotation overhead and 3-second manual scroll protection.
+- **Resistant to off-text speech:** It doesn’t lose track when the speaker steps outside the PDF to make a comment; it waits and automatically locks back onto the text when the speaker returns.
+- **Large Auditorium Mode (900+ People):** A special mode that can be turned on and off with a single button; it activates distant voice detection, echo suppression, extensive phonetic recovery, and a powerful 4-pulse trigger alert, and restores your personal settings when turned off.
+- **Full support even for scanned PDFs:** Makes documents without a text layer instantly searchable using the **Vision OCR** engine, which is sensitive to thermal and battery conditions.
+- **Stays with you even when you’re in another app:** View the stream with the floating **Picture-in-Picture (PiP)** card in the background; when your name or trigger word is heard, return to the text with a single tap via vibration and a notification.
 
 ---
 
@@ -51,41 +55,41 @@ Built for lectures, 900+ seat amphitheaters, seminars, and long PDF reading sess
   <tr>
     <td width="50%" valign="top">
       <h3>🎯 Real-Time PDF Tracking</h3>
-      Highlights each spoken word live on the PDF page, smoothly scrolls as reading progresses, and supports line/region zoom to reduce eye strain.
+      Instantly highlights the spoken word on the PDF page, smoothly scrolls down the page, and reduces eye strain with line/region zoom.
     </td>
     <td width="50%" valign="top">
-      <h3>🎙️ 9 Speech Engines &amp; Spend Limit</h3>
-      Switch between <b>Apple (On-Device)</b> and <b>Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure, and ElevenLabs</b> — with a clean single-engine key screen and live quota/spend tracking.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🏛️ Large Amphitheater Mode (900+ Seats)</h3>
-      Independent special mode for reverberant lecture halls: ultra-distant capture, phonetic rescue, expanded cue words, and one-tap revert to your saved settings.
-    </td>
-    <td width="50%" valign="top">
-      <h3>🔔 Smart Turn &amp; Name Alerts</h3>
-      Detects your name or custom trigger words both inside PDF reading and during off-text speech, delivering instant haptics, notifications, and optional Gemini context assist.
+      <h3>🎙️ 9 Speech Engines and Usage Limits</h3>
+      Switch between <b>Apple (On-Device)</b>, <b>Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure, and ElevenLabs</b>; a dedicated key screen for the selected engine and real-time quota/usage tracking.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎚️ Customizable Speech Tolerance</h3>
-      Fine-tune letter confusion handling, phonetic matching, word-skip resilience, <b>Match Threshold</b>, and <b>Off-Text Speech Delay</b> with clean native sliders.
+      <h3>🏛️ Large Amphitheater Mode (900+ People)</h3>
+      A dedicated mode independent of other settings: a distant voice profile for high-ceilinged, echo-prone halls, a 10-second trigger buffer, and automatic return to previous settings when turned off.
     </td>
     <td width="50%" valign="top">
-      <h3>✨ AI Contextual Word Meanings</h3>
-      Tap any word to inspect its context-aware definition, usage, and synonyms in a sleek card, and save it to your <b>Vocabulary Notebook</b> with one tap.
+      <h3>🔔 Smart Turn Alert</h3>
+      Provides instant vibration, a notification, and optional Gemini context support when your name or specified trigger words are detected in both PDF text and off-PDF speech.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>📖 Focus Mode &amp; Theme Studio</h3>
-      Distraction-free typography view, live-preview <b>Light / Sepia / Dark</b> themes for both Reader and Library, plus an interactive built-in <b>Settings Guide</b>.
+      <h3>🎚️ Customizable Tolerance</h3>
+      Adapts to each speaker with letter confusion tolerance, phonetic pronunciation support, word-skipping protection, <b>Match Threshold</b>, and <b>Non-PDF Speech Delay</b> sliders.
     </td>
     <td width="50%" valign="top">
-      <h3>📊 t'Lectio Intelligence &amp; Backup</h3>
-      Tracks reading pace (WPM), match confidence, skipped words, persistent session history, and single-file <b>JSON backup / restore</b> for all your data.
+      <h3>✨ AI Word Meaning</h3>
+      Displays the meaning, usage, and synonyms of the tapped word based on the sentence context on a card; saves it to the <b>Word Book</b> with a single tap.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📖 Focus Mode and Theme Studio</h3>
+      A distraction-free, typography-focused reading flow with visual previews of <b>Light / Sepia / Dark</b> reading modes and library themes, plus a built-in User Guide.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📊 t'Lectio Intelligence and Backup</h3>
+      Reading speed (WPM), session confidence score, skipped words, persistent reading history, and single-file <b>JSON</b> backup/restore for all data.
     </td>
   </tr>
 </table>
@@ -97,15 +101,15 @@ Built for lectures, 900+ seat amphitheaters, seminars, and long PDF reading sess
 
 ```mermaid
 flowchart LR
-    A["🎙️ Microphone / Classroom & Hall Audio"] --> B["ClassroomAudioProcessor<br/>Gain & Noise Suppression"]
+    A["🎙️ Microphone / Classroom & Amphitheater Audio"] --> B["ClassroomAudioProcessor<br/>Gain & Noise Suppression"]
     B --> C["SpeechPipelineCoordinator"]
     C --> D1["Apple Speech / Analyzer<br/>On-Device"]
-    C --> D2["Deepgram & 6 Cloud STT<br/>Live Stream + Quota Meter"]
+    C --> D2["Deepgram & 6 Cloud STT<br/>Live Streaming + Quota Tracking"]
     D1 --> E["TextNormalizer &<br/>WordMatcherEngine"]
     D2 --> E
     E --> F["📄 PDFKit CALayer Overlay<br/>Auto-Scroll & Zoom"]
-    E --> G["🔔 Turn Alert<br/>Haptics + Notification"]
-    E --> H["🪟 Mini Card (PiP) & Focus Mode"]
+    E --> G["🔔 Turn Alert<br/>Vibration + Notification"]
+    E --> H["🪟 Card View & Focus Mode"]
 
     style A fill:#0f172a,stroke:#38bdf8,color:#f8fafc
     style B fill:#1e293b,stroke:#64748b,color:#f8fafc
@@ -121,34 +125,34 @@ flowchart LR
 ---
 
 <a id="comparison"></a>
-## ⚙️ Speech Engines & Tolerance Profiles
+## ⚙️ Voice Engines and Tolerance Profiles
 
-| Speech Engine | Mode | Free Tier / Credit | Key Strength |
+| Voice Engine | Operating Mode | Free Quota / Credits | Key Benefit |
 | :--- | :--- | :--- | :--- |
-| **Apple SpeechAnalyzer / Classic** | On-Device (Offline) | Unlimited free | Zero API setup, maximum privacy |
-| **Deepgram Nova-3 (Pro)** | Real-time WebSocket | $200 one-time credit (~690 hrs) | Ultra-low latency, document keyterm boosting |
-| **Speechmatics (Linden/Melia)** | Real-time WebSocket (EU) | $100 one-time credit (~330–500 hrs) | Strong accent and noisy-room accuracy |
-| **AssemblyAI (3.7 Realtime)** | Real-time WebSocket | $50 one-time credit (~166 hrs) | Quick setup with no credit card required |
-| **Google Cloud STT** | Live audio streaming | 60 min/mo + $300 new-account credit (~312 hrs) | Broad language coverage and GCP integration |
-| **Gladia (EU Server)** | Live V2 WebSocket (EU) | €50 free credit (~73–130 hrs) | EU-hosted servers and smooth multilingual support |
-| **Azure AI Speech** | Live audio streaming (Region) | 5 hrs/mo free (F0 tier) | Renews automatically every month |
-| **ElevenLabs Scribe** | Real-time WebSocket | 10,000 credits/mo (~25–30 min/mo) | One-tap live credit balance check inside the app |
+| **Apple Next-Gen / Classic** | On-device (Offline) | Unlimited free | Zero API setup, maximum privacy |
+| **Deepgram Nova-3 (Pro)** | Real-time WebSocket | $200 one-time credit (~690 hours) | Very low latency, keyword (keyterm) support |
+| **Speechmatics (Linden/Melia)** | Real-time WebSocket (EU) | $100 one-time credit (~330–500 hours) | Strong accuracy in accented speech and noisy environments |
+| **AssemblyAI (3.7 Realtime)** | Real-time WebSocket | $50 one-time credit (~166 hours) | Quick setup without requiring a credit card |
+| **Google Cloud STT** | Live audio streaming | 60 min/month + $300 for new accounts (~312 hours) | Wide language support and Google Cloud integration |
+| **Gladia (EU Server)** | Live V2 WebSocket (EU) | €50 free credit (~73–130 hours) | European server and seamless multilingual support |
+| **Azure AI Speech** | Live audio streaming (Region selectable) | 5 hours free per month (F0 plan) | Free quota renewed every month |
+| **ElevenLabs Scribe** | Real-time WebSocket | 10,000 credits per month (~25–30 min/month) | One-tap live credit check within the app |
 
 <details>
-<summary><b>🎚️ View Speech Tolerance Profiles</b></summary>
+<summary><b>🎚️ View Pronunciation and Tolerance Profiles</b></summary>
 <br/>
 
-| Profile | Match Threshold | Word Skip Guard | Best For |
+| Profile | Match Threshold | Word Skipping | Who Is It For? |
 | :--- | :---: | :---: | :--- |
-| **Standard** | Balanced (~80%) | Single-word guard | Clear, steady reading environments |
-| **Adaptive** | Custom (65% – 92%) | 1 – 4 words (adjustable) | Users who want custom thresholds and delays |
-| **Maximum Support** | Flexible | Up to 4 words | Challenging pronunciation, distant speakers, or fast pace |
+| **Standard** | Balanced (~80%) | Single-word preservation | Clear and fluent reading environments |
+| **Adaptive** | Custom (65%–92%) | 1–4 words (adjustable) | For those who want to set their own threshold and delay settings |
+| **Maximum Support** | Flexible | Up to 4 words | Challenging pronunciation, distant speech, or fast-talking speakers |
 
 </details>
 
 ---
 
-## 🧰 Tech Stack
+## 🧰 Technology Stack
 
 <div align="center">
 
@@ -169,24 +173,24 @@ flowchart LR
 ## 📂 Project Structure
 
 <details>
-<summary><b>📁 Expand full directory and module tree</b></summary>
+<summary><b>📁 Expand the entire directory and module tree</b></summary>
 
 ```text
 PDFTakip/
 ├── .github/workflows/
-│   ├── build-ios.yml                # XcodeGen + xcodebuild CI & unsigned .ipa build
-│   └── codeql.yml                   # Automated static security analysis
-├── project.yml                      # XcodeGen target & build configuration
+│   ├── build-ios.yml                # XcodeGen + xcodebuild for CI and unsigned .ipa generation
+│   └── codeql.yml                   # Automatic static security analysis
+├── project.yml                      # XcodeGen target and build configuration
 ├── PDFTakip/
-│   ├── App/                         # App entry point (PDFTakipApp)
-│   ├── Audio/                       # Classroom audio DSP, Apple STT, Deepgram & 6 Cloud STT, PiP
-│   ├── Core/                        # Matcher, normalizer, OCR, PDF extractor, AI, Keychain, Quota store
-│   ├── Models/                      # AppSettings, WordToken, library & session models
+│   ├── App/                         # Application entry point (PDFTakipApp)
+│   ├── Audio/                       # Classroom audio processing, Apple STT, Deepgram & 6 Cloud STT, PiP
+│   ├── Core/                        # Matcher, normalization, OCR, PDF extractor, AI, Keychain, quota tracking
+│   ├── Models/                      # AppSettings, WordToken, library, and session models
 │   ├── ViewModels/                  # ReaderViewModel and modular extensions
-│   ├── Views/                       # Reader, Focus Mode, Library, Vocabulary, Settings
+│   ├── Views/                       # Reader, Focus Mode, Library, Word Book, Settings
 │   └── Resources/                   # Info.plist & PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # 13 comprehensive unit & reliability test suites
-└── PDFTakipUITests/                 # UI automation test suite
+├── PDFTakipTests/                   # A comprehensive package of 13 unit and robustness tests
+└── PDFTakipUITests/                 # UI automation tests
 ```
 
 </details>
@@ -194,11 +198,11 @@ PDFTakip/
 ---
 
 <a id="setup"></a>
-## 🚀 Setup & Build
+## 🚀 Installation and Compilation
 
 ### Prerequisites
 
-- **macOS** with **Xcode 16.0+**
+- **macOS** and **Xcode 16.0+**
 - **iOS 18.0+** (iPhone)
 - **[XcodeGen](https://github.com/yonaskolb/XcodeGen)** → `brew install xcodegen`
 
@@ -209,32 +213,32 @@ PDFTakip/
 git clone <repo-url>
 cd PDFTakip
 
-# 2. Generate the Xcode project
+# 2. Create the Xcode project
 xcodegen generate
 
-# 3. Open in Xcode and run
+# 3. Open and run with Xcode
 open PDFTakip.xcodeproj
 ```
 
-### Optional Cloud Keys & Spend Limits
+### Optional Cloud Keys and Spending Limit
 
-Open **Settings → Connections, Keys & Demo** inside the app to:
+Go to **Settings → Connections, Keys, and Demo** within the app:
 
-- Launch the official API key console for your selected engine with one tap and paste your key directly into **iOS Keychain** (only the currently selected engine's key field is shown).
-- Monitor live listening minutes, estimated `$` spend, free-tier progress, and custom spending alert caps — plus live credit lookup for ElevenLabs.
-- Optionally add a **Gemini API Key** for contextual word definitions and AI-assisted turn alerts.
+- You can open the official key page for the selected voice engine with a single tap and save the key directly to the **iOS Keychain** using the **Paste** button (only the field for the currently selected engine is visible on the screen).
+- You can track the real-time usage duration, estimated cost in `$`, free quota bar, and custom spending alert limit for the selected cloud engine; you can also perform a real-time credit query for ElevenLabs.
+- With an optional **Gemini API Key**, you can enable contextual word explanations and smart turn alerts.
 
 > [!IMPORTANT]
-> API keys are never hardcoded or stored in `Info.plist`; they live exclusively in the device's encrypted **iOS Keychain**.
+> API keys are never written to the source code or the `Info.plist` file; they are stored only in the device’s encrypted **iOS Keychain**.
 
 ### CI/CD (GitHub Actions)
 
-`.github/workflows/build-ios.yml` automatically generates the project with `XcodeGen`, runs the test suite, and packages an unsigned `.ipa` artifact on every `push` and `pull_request`.
+The `.github/workflows/build-ios.yml` workflow builds the project with `XcodeGen` on every `push` and `pull_request`, verifies the test packages, and automatically generates a distribution-ready, unsigned `.ipa` package.
 
 ---
 
 <a id="tests"></a>
-## 🧪 Testing & Quality Assurance
+## 🧪 Testing and Quality Assurance
 
 <details>
 <summary><b>✅ 13 Unit Test Suites + UI Tests</b></summary>
@@ -244,8 +248,8 @@ Open **Settings → Connections, Keys & Demo** inside the app to:
 | :--- | :--- |
 | **Matching & Language** | `WordMatcherEngineTests`, `TextNormalizerTests`, `SpeechToleranceTests` |
 | **Real-Time Tracking** | `RealTimeTrackingQATests`, `TwentyLevelMatrixAndDominoTests`, `EkstremAndTransitionTests` |
-| **Audio, Network & Resilience** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests` |
-| **App & Persistence** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests` |
+| **Audio, Network & Robustness** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests` |
+| **Application & Persistence** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests` |
 | **UI Automation** | `PDFTakipUITests` |
 
 </details>
@@ -257,21 +261,21 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-Code style is enforced with `.swiftformat` and `.swiftlint.yml`, while security scanning runs continuously via `codeql.yml`.
+Code style is enforced using `.swiftformat` and `.swiftlint.yml` rules; security checks are automatically run via `codeql.yml`.
 
 ---
 
 <a id="privacy"></a>
-## 🔒 Privacy & Security
+## 🔒 Privacy and Security
 
-- **Zero Embedded Secrets:** API keys stay strictly inside the local device `Keychain`.
-- **Offline-First Architecture:** Apple On-Device Speech Recognition and the system dictionary require no internet connection.
-- **Transparent Data Flow:** AI word lookup only sends the selected word and its sentence context when explicitly enabled by the user, fully declared in `PrivacyInfo.xcprivacy`.
+- **Zero Embedded Sensitive Information:** Keys are stored only in the on-device `Keychain`.
+- **Offline-First Architecture:** Apple On-Device Recognition and the system dictionary do not require an internet connection.
+- **Transparent Data Flow:** The AI word explanation sends the relevant word and sentence context only when the user enables it; the `PrivacyInfo.xcprivacy` declaration is complete.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Listens, follows along, and never lets you miss your turn.*
+**t'Lectio** — *Listens, tracks, and prevents you from missing your turn.*
 
 </div>

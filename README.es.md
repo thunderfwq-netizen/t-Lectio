@@ -1,6 +1,10 @@
 <div align="center">
 
-<img alt="t'Lectio — Asistente de Seguimiento de PDF por Voz en Tiempo Real" src=".github/assets/hero-dark.png" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark-es.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light-es.png">
+  <img alt="t'Lectio — Asistente de seguimiento de PDF con voz en tiempo real" src=".github/assets/hero-dark-es.png" width="100%">
+</picture>
 
 <br/>
 <br/>
@@ -12,15 +16,15 @@
 [![iOS](https://img.shields.io/badge/iOS-18.0%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](https://developer.apple.com/ios/)
 [![Swift](https://img.shields.io/badge/Swift-5.9-F05138?style=for-the-badge&logo=swift&logoColor=white)](https://swift.org)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20CALayer-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
-[![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20Motores%20Nube-0EA5E9?style=for-the-badge)](#comparacion)
+[![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20STT%20en%20la%20nube-0EA5E9?style=for-the-badge)](#comparacion)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
 [![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
 
 <br/>
 
-**[Funciones](#funciones)** &nbsp;·&nbsp;
-**[Arquitectura](#arquitectura)** &nbsp;·&nbsp;
-**[Motores y Perfiles](#comparacion)** &nbsp;·&nbsp;
+**[Características](#caracteristicas)** &nbsp;·&nbsp;
+**[¿Cómo funciona?](#arquitectura)** &nbsp;·&nbsp;
+**[Motor y perfiles](#comparacion)** &nbsp;·&nbsp;
 **[Instalación](#instalacion)** &nbsp;·&nbsp;
 **[Pruebas](#pruebas)** &nbsp;·&nbsp;
 **[Privacidad](#privacidad)**
@@ -30,62 +34,62 @@
 ---
 
 > [!TIP]
-> **Empieza sin conexión y sin configuración:** `t'Lectio` funciona desde el primer momento gracias al reconocimiento de voz en el dispositivo de Apple y al diccionario integrado de iOS, sin necesidad de claves API. Cuando quieras precisión en la nube o explicaciones de vocabulario con IA, puedes añadir las claves de tu motor elegido de forma segura dentro de la app.
+> **Empieza sin conexión y sin necesidad de instalación:** `t'Lectio` funciona directamente sin necesidad de ninguna clave API gracias al reconocimiento de voz integrado en los dispositivos Apple y al diccionario incorporado de iOS. Cuando necesites precisión en la nube o una explicación de palabras mediante inteligencia artificial, puedes añadir de forma segura la clave del motor que elijas desde la propia aplicación con un solo toque.
 
 ## 🎯 ¿Por qué t'Lectio?
 
-Diseñado para clases, auditorios de más de 900 personas, seminarios y lecturas extensas de PDF para seguir al orador en vivo, recuperar tu línea al instante si apartas la vista y nunca perder tu turno:
+Está diseñado para seguir al ponente en clases, en aulas con más de 900 personas, en seminarios o durante largas lecturas de PDF; para volver a encontrar la línea en la que te quedaste cuando apartas la vista del texto y para no perderte tu turno cuando te llegue:
 
-- **Seguimiento visual en milisegundos:** Capa personalizada `CALayer` sobre `PDFKit` sin sobrecarga de anotaciones y con protección de 3 segundos al desplazarte manualmente.
-- **Resistente a comentarios fuera del texto:** Si el orador se sale del PDF para explicar algo, el seguimiento espera sin desincronizarse y se vuelve a fijar automáticamente al regresar al texto.
-- **Modo Gran Auditorio (900+ Personas):** Un modo especial independiente que se activa con un interruptor: optimiza la captura lejana, la supresión de eco, el búfer de disparo de 10 segundos y las alertas de 4 pulsos, restaurando tus ajustes anteriores al desactivarlo.
-- **Soporte completo para PDF escaneados:** Convierte documentos sin capa de texto en texto buscable mediante un motor **Vision OCR** consciente de la temperatura y la batería.
-- **Contigo incluso en otras apps:** Sigue la lectura con la **Tarjeta Flotante (PiP)** en segundo plano y vuelve al texto con un toque cuando se detecte tu nombre o palabra clave.
+- **Seguimiento visual a nivel de milisegundos:** capa de resaltado `CALayer` personalizada que funciona sobre `PDFKit` sin carga de anotaciones y con protección contra el desplazamiento manual de 3 segundos.
+- **Resistente al discurso fuera del texto:** cuando el ponente sale del PDF para hacer una explicación, el seguimiento no se interrumpe, espera y se bloquea automáticamente al volver al texto.
+- **Modo «Gran Auditorio» (más de 900 personas):** modo especial que se activa y desactiva con un solo botón; activa la detección de voz a distancia, la supresión de eco, la recuperación fonética ampliada y una potente alerta de activación de 4 pulsos; al desactivarlo, restaura tus ajustes personales.
+- **Compatibilidad total incluso con PDF escaneados:** permite buscar al instante en documentos sin capa de texto gracias al motor **Vision OCR**, sensible a la temperatura y al estado de la batería.
+- **Te acompaña incluso cuando estás en otra aplicación:** visualiza el flujo con la **«Tarjeta pequeña» (PiP)** flotando en segundo plano; cuando oigas tu nombre o la palabra de activación, vuelve al texto con un solo toque gracias a la vibración y la notificación.
 
 ---
 
-<a id="funciones"></a>
-## ✨ Funciones Principales
+<a id="caracteristicas"></a>
+## ✨ Características destacadas
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎯 Seguimiento de PDF en Tiempo Real</h3>
-      Resalta al instante cada palabra hablada sobre el PDF, desplaza la página con suavidad y ofrece zoom por línea o región para reducir la fatiga visual.
+      <h3>🎯 Seguimiento de PDF en tiempo real</h3>
+      Resalta al instante la palabra pronunciada en la página del PDF, desplaza la página de forma fluida hacia abajo y reduce la fatiga visual gracias al zoom de línea o zona.
     </td>
     <td width="50%" valign="top">
-      <h3>🎙️ 9 Motores de Voz y Límite de Gasto</h3>
-      Alterna entre <b>Apple (En el dispositivo)</b> y <b>Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure y ElevenLabs</b>, con pantalla de clave exclusiva para el motor activo y control de cuota en vivo.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🏛️ Modo Gran Auditorio (900+ Personas)</h3>
-      Modo especial independiente para aulas con eco: ganancia ultralejana, rescate fonético, palabras señal ampliadas y retorno automático a tus ajustes previos.
-    </td>
-    <td width="50%" valign="top">
-      <h3>🔔 Alerta Inteligente de Turno</h3>
-      Detecta tu nombre o palabras clave tanto en el PDF como en comentarios fuera del texto, enviando vibración, notificación y soporte contextual opcional con Gemini.
+      <h3>🎙️ 9 motores de voz y límite de consumo</h3>
+      Alterna entre <b>Apple (integrado en el dispositivo)</b>, <b>Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure y ElevenLabs</b>; pantalla de clave específica para cada motor seleccionado y seguimiento en tiempo real de la cuota y el consumo.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎚️ Tolerancia Personalizable</h3>
-      Ajusta la confusión de letras, el soporte fonético, la tolerancia a omisiones, el <b>Umbral de Coincidencia</b> y la <b>Espera Fuera del Texto</b> con controles nativos simples.
+      <h3>🏛️ Modo «Gran Auditorio» (más de 900 personas)</h3>
+      Modo especial independiente de otros ajustes: perfil de sonido a distancia para salas con techos altos y eco, búfer de activación de 10 segundos y retorno automático a los ajustes anteriores al desactivarlo.
     </td>
     <td width="50%" valign="top">
-      <h3>✨ Significado de Palabras con IA</h3>
-      Toca cualquier palabra para ver su definición según el contexto de la frase, ejemplos y sinónimos, y guárdala con un toque en tu <b>Cuaderno de Vocabulario</b>.
+      <h3>🔔 Aviso inteligente de turno</h3>
+      Cuando se detecta tu nombre o las palabras clave que hayas definido, tanto en el texto del PDF como en el habla fuera del PDF, se activa una vibración instantánea, una notificación y, opcionalmente, soporte contextual de Gemini.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>📖 Modo Enfoque y Estudio de Temas</h3>
-      Flujo de lectura tipográfico sin distracciones, temas <b>Claro / Sepia / Oscuro</b> con vista previa para lector y biblioteca, y <b>Guía de Ajustes</b> integrada.
+      <h3>🎚️ Tolerancia personalizable</h3>
+      Se adapta a cada hablante mediante las barras de «Confusión de letras», «Ayuda a la pronunciación fonética», «Protección contra omisión de palabras», <b>«Umbral de coincidencia»</b> y <b>«Retraso en conversaciones fuera del PDF»</b>.
     </td>
     <td width="50%" valign="top">
-      <h3>📊 t'Lectio Intelligence y Respaldo</h3>
-      Métricas de velocidad (WPM), confianza de coincidencia, palabras omitidas, historial persistente y <b>copia de seguridad / restauración JSON</b> en un solo archivo.
+      <h3>✨ Significado de las palabras con IA</h3>
+      Muestra en una ficha el significado, el uso y los sinónimos de la palabra seleccionada según el contexto de la frase; se guarda en el <b>«Cuaderno de palabras»</b> con un solo toque.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📖 Modo de concentración y Estudio de temas</h3>
+      Flujo de lectura centrado en la tipografía sin distracciones, con opciones de lectura <b>«Claro» / «Sepia» / «Oscuro»</b> con vista previa visual, y temas de biblioteca, además de una guía de uso integrada.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📊 t'Lectio Intelligence y Copia de seguridad</h3>
+      Velocidad de lectura (WPM), índice de confianza de la sesión, palabras omitidas, historial de lectura permanente y copia de seguridad/restauración en un único archivo <b>JSON</b> para todos los datos.
     </td>
   </tr>
 </table>
@@ -93,19 +97,19 @@ Diseñado para clases, auditorios de más de 900 personas, seminarios y lecturas
 ---
 
 <a id="arquitectura"></a>
-## 🧭 Arquitectura del Sistema
+## 🧭 Arquitectura del sistema
 
 ```mermaid
 flowchart LR
-    A["🎙️ Micrófono / Audio de Aula y Auditorio"] --> B["ClassroomAudioProcessor<br/>Ganancia y Supresión de Ruido"]
+    A["🎙️ Micrófono / Sonido de aula y auditorio"] --> B["ClassroomAudioProcessor<br/>Ganancia y supresión de ruido"]
     B --> C["SpeechPipelineCoordinator"]
-    C --> D1["Apple Speech / Analyzer<br/>En el Dispositivo"]
-    C --> D2["Deepgram y 6 STT en la Nube<br/>Flujo en Vivo + Control de Cuota"]
+    C --> D1["Apple Speech / Analyzer<br/>Integrado en el dispositivo"]
+    C --> D2["Deepgram y 6 STT en la nube<br/>Transmisión en directo + seguimiento de cuotas"]
     D1 --> E["TextNormalizer &<br/>WordMatcherEngine"]
     D2 --> E
-    E --> F["📄 PDFKit CALayer Overlay<br/>Auto-Desplazamiento y Zoom"]
-    E --> G["🔔 Alerta de Turno<br/>Vibración + Notificación"]
-    E --> H["🪟 Tarjeta Flotante (PiP) y Modo Enfoque"]
+    E --> F["📄 PDFKit CALayer Overlay<br/>Desplazamiento automático y zoom"]
+    E --> G["🔔 Aviso de turno<br/>Vibración + notificación"]
+    E --> H["🪟 Tarjeta pequeña y modo de concentración"]
 
     style A fill:#0f172a,stroke:#38bdf8,color:#f8fafc
     style B fill:#1e293b,stroke:#64748b,color:#f8fafc
@@ -121,34 +125,34 @@ flowchart LR
 ---
 
 <a id="comparacion"></a>
-## ⚙️ Motores de Voz y Perfiles de Tolerancia
+## ⚙️ Motores de voz y perfiles de tolerancia
 
-| Motor de Voz | Modo | Cuota / Crédito Gratuito | Ventaja Principal |
+| Motor de voz | Modo de funcionamiento | Cuota gratuita / Crédito | Ventaja destacada |
 | :--- | :--- | :--- | :--- |
-| **Apple SpeechAnalyzer / Clásico** | En el dispositivo (Sin conexión) | Gratuito ilimitado | Sin configuración API, máxima privacidad |
-| **Deepgram Nova-3 (Pro)** | WebSocket en tiempo real | $200 de crédito único (~690 h) | Latencia ultrabaja y refuerzo de términos clave |
-| **Speechmatics (Linden/Melia)** | WebSocket en tiempo real (UE) | $100 de crédito único (~330–500 h) | Alta precisión con acentos y ruido ambiental |
-| **AssemblyAI (3.7 Realtime)** | WebSocket en tiempo real | $50 de crédito único (~166 h) | Registro rápido sin tarjeta de crédito |
-| **Google Cloud STT** | Transmisión en vivo | 60 min/mes + $300 cuenta nueva (~312 h) | Amplia cobertura de idiomas e integración GCP |
-| **Gladia (Servidor UE)** | WebSocket V2 en vivo (UE) | €50 de crédito gratuito (~73–130 h) | Servidores europeos y sólido soporte multilingüe |
-| **Azure AI Speech** | Transmisión en vivo (Región) | 5 horas/mes gratis (plan F0) | Se renueva automáticamente cada mes |
-| **ElevenLabs Scribe** | WebSocket en tiempo real | 10.000 créditos/mes (~25–30 min/mes) | Consulta de crédito en vivo con un toque desde la app |
+| **Apple Nueva generación / Clásico** | Integrado en el dispositivo (sin conexión) | Gratuito ilimitado | Sin configuración de API, máxima privacidad |
+| **Deepgram Nova-3 (Pro)** | WebSocket en tiempo real | 200 $ de crédito único (~690 horas) | Latencia muy baja, compatibilidad con palabras clave (keyterm) |
+| **Speechmatics (Linden/Melia)** | WebSocket en tiempo real (UE) | Crédito único de 100 $ (~330–500 horas) | Gran precisión con acentos y en entornos ruidosos |
+| **AssemblyAI (3.7 Realtime)** | WebSocket en tiempo real | Crédito único de 50 $ (~166 horas) | Configuración rápida sin necesidad de tarjeta de crédito |
+| **Google Cloud STT** | Transmisión de audio en directo | 60 min mensuales + 300 $ para cuentas nuevas (~312 horas) | Amplia variedad de idiomas e integración con Google Cloud |
+| **Gladia (servidor en la UE)** | WebSocket V2 en directo (UE) | 50 € de crédito gratuito (~73–130 horas) | Servidor en Europa y soporte fluido en varios idiomas |
+| **Azure AI Speech** | Transmisión de audio en directo (selección de región) | 5 horas gratis al mes (plan F0) | Cuota gratuita que se renueva cada mes |
+| **ElevenLabs Scribe** | WebSocket en tiempo real | 10 000 créditos al mes (~25–30 min/mes) | Consulta de créditos en tiempo real con un solo toque desde la aplicación |
 
 <details>
-<summary><b>🎚️ Ver Perfiles de Tolerancia de Pronunciación</b></summary>
+<summary><b>🎚️ Ver perfiles de pronunciación y tolerancia</b></summary>
 <br/>
 
-| Perfil | Umbral de Coincidencia | Protección de Omisión | Ideal Para |
+| Perfil | Umbral de coincidencia | Omisión de palabras | ¿Para quién? |
 | :--- | :---: | :---: | :--- |
-| **Estándar** | Equilibrado (~80%) | 1 palabra | Entornos claros y lectura fluida |
-| **Adaptativo** | Personalizable (65% – 92%) | 1 – 4 palabras (ajustable) | Usuarios que desean ajustar umbrales y tiempos |
-| **Soporte Máximo** | Flexible | Hasta 4 palabras | Pronunciación exigente, voz lejana o ritmo rápido |
+| **Estándar** | Equilibrado (~80 %) | Protección de una sola palabra | Entornos de lectura claros y fluidos |
+| **Adaptable** | Personalizado (65 % – 92 %) | 1 – 4 palabras (ajustable) | Para quienes desean configurar sus propios umbrales y retrasos |
+| **Máximo apoyo** | Flexible | Hasta 4 palabras | Pronunciación difícil, sonido lejano o hablantes rápidos |
 
 </details>
 
 ---
 
-## 🧰 Stack Tecnológico
+## 🧰 Pila tecnológica
 
 <div align="center">
 
@@ -166,27 +170,27 @@ flowchart LR
 
 ---
 
-## 📂 Estructura del Proyecto
+## 📂 Estructura del proyecto
 
 <details>
-<summary><b>📁 Desplegar árbol completo de directorios y módulos</b></summary>
+<summary><b>📁 Abrir todo el árbol de directorios y módulos</b></summary>
 
 ```text
 PDFTakip/
 ├── .github/workflows/
-│   ├── build-ios.yml                # CI con XcodeGen + xcodebuild y generación de .ipa sin firmar
-│   └── codeql.yml                   # Análisis estático de seguridad automático
-├── project.yml                      # Configuración de targets y compilación de XcodeGen
+│   ├── build-ios.yml                # XcodeGen + xcodebuild: integración continua (CI) y generación de archivos .ipa sin firmar
+│   └── codeql.yml                   # Análisis automático de seguridad estática
+├── project.yml                      # Configuración de objetivos y compilación de XcodeGen
 ├── PDFTakip/
-│   ├── App/                         # Punto de entrada de la app (PDFTakipApp)
-│   ├── Audio/                       # DSP de aula, Apple STT, Deepgram y 6 STT nube, PiP
-│   ├── Core/                        # Emparejador, normalizador, OCR, PDF, IA, Keychain, Cuotas
-│   ├── Models/                      # AppSettings, WordToken, biblioteca y sesiones
-│   ├── ViewModels/                  # ReaderViewModel y extensiones modulares
-│   ├── Views/                       # Lector, Modo Enfoque, Biblioteca, Vocabulario, Ajustes
+│   ├── App/                         # Punto de entrada de la aplicación (PDFTakipApp)
+│   ├── Audio/                       # Procesamiento de voz de clase, STT de Apple, Deepgram y 6 servicios de STT en la nube, PiP
+│   ├── Core/                        # Emparejador, normalización, OCR, extractor de PDF, IA, Keychain, seguimiento de cuotas
+│   ├── Models/                      # AppSettings, WordToken, modelos de biblioteca y de sesión
+│   ├── ViewModels/                  # ReaderViewModel y sus extensiones modulares
+│   ├── Views/                       # Lector, Modo de Enfoque, Biblioteca, Libro de palabras, Ajustes
 │   └── Resources/                   # Info.plist y PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # 13 suites de pruebas unitarias y de fiabilidad
-└── PDFTakipUITests/                 # Pruebas automatizadas de interfaz
+├── PDFTakipTests/                   # Paquete completo de 13 pruebas unitarias y de resistencia
+└── PDFTakipUITests/                 # Pruebas de automatización de la interfaz
 ```
 
 </details>
@@ -194,59 +198,59 @@ PDFTakip/
 ---
 
 <a id="instalacion"></a>
-## 🚀 Instalación y Compilación
+## 🚀 Instalación y compilación
 
-### Requisitos Previos
+### Requisitos previos
 
-- **macOS** con **Xcode 16.0+**
+- **macOS** y **Xcode 16.0+**
 - **iOS 18.0+** (iPhone)
 - **[XcodeGen](https://github.com/yonaskolb/XcodeGen)** → `brew install xcodegen`
 
-### Inicio Rápido
+### Inicio rápido
 
 ```bash
-# 1. Clonar el repositorio
+# 1. Clona el repositorio
 git clone <repo-url>
 cd PDFTakip
 
-# 2. Generar el proyecto de Xcode
+# 2. Crea el proyecto de Xcode
 xcodegen generate
 
-# 3. Abrir en Xcode y ejecutar
+# 3. Ábrelo con Xcode y ejecútalo
 open PDFTakip.xcodeproj
 ```
 
-### Claves en la Nube y Límite de Gasto (Opcional)
+### Claves de nube opcionales y límite de gasto
 
-Desde **Ajustes → Conexiones, Claves y Demo** dentro de la app puedes:
+Desde la aplicación, ve a **Ajustes → Conexiones, Claves y Demo**:
 
-- Abrir con un toque la consola oficial de claves del motor activo y pegar tu clave directamente en el **Keychain de iOS** (solo se muestra el campo del motor seleccionado).
-- Consultar los minutos de escucha en vivo, el gasto estimado en `$`, el progreso de la cuota gratuita y configurar un límite de aviso personalizado (además de consulta de crédito en vivo para ElevenLabs).
-- Añadir opcionalmente una **Clave API de Gemini** para definiciones contextuales y alertas de turno asistidas por IA.
+- Puedes abrir la página oficial de claves del motor de audio seleccionado con un solo toque y, mediante el botón **«Pegar»**, guardar la clave directamente en el **llavero de iOS (Keychain)** (en la pantalla solo se muestra el campo del motor seleccionado en ese momento).
+- Puedes hacer un seguimiento del tiempo de uso en tiempo real, el coste estimado en dólares, la barra de cuota gratuita y el límite de aviso de gasto personalizado del motor en la nube seleccionado; además, puedes realizar una consulta de crédito en tiempo real para ElevenLabs.
+- Con la **clave API opcional de Gemini**, puedes activar la explicación contextual de palabras y el aviso inteligente de turno.
 
 > [!IMPORTANT]
-> Las claves API nunca se escriben en el código fuente ni en `Info.plist`; se almacenan exclusivamente en el **Keychain cifrado de iOS** del dispositivo.
+> Las claves API nunca se escriben en el código fuente ni en el archivo `Info.plist`; solo se almacenan en el **llavero cifrado de iOS (Keychain)** del dispositivo.
 
 ### CI/CD (GitHub Actions)
 
-El flujo `.github/workflows/build-ios.yml` genera automáticamente el proyecto con `XcodeGen`, ejecuta las pruebas y empaqueta un `.ipa` sin firmar en cada `push` y `pull_request`.
+El flujo de trabajo `.github/workflows/build-ios.yml` compila el proyecto con `XcodeGen` en cada paso de `push` y `pull_request`, verifica los paquetes de prueba y genera automáticamente el paquete `.ipa` sin firmar listo para su distribución.
 
 ---
 
 <a id="pruebas"></a>
-## 🧪 Pruebas y Aseguramiento de Calidad
+## 🧪 Pruebas y garantía de calidad
 
 <details>
-<summary><b>✅ 13 Suites de Pruebas Unitarias + Pruebas de UI</b></summary>
+<summary><b>✅ 13 paquetes de pruebas unitarias + pruebas de interfaz de usuario</b></summary>
 <br/>
 
-| Categoría | Suites de Pruebas |
+| Categoría | Paquetes de pruebas |
 | :--- | :--- |
-| **Emparejamiento e Idioma** | `WordMatcherEngineTests`, `TextNormalizerTests`, `SpeechToleranceTests` |
-| **Seguimiento en Vivo** | `RealTimeTrackingQATests`, `TwentyLevelMatrixAndDominoTests`, `EkstremAndTransitionTests` |
-| **Audio, Red y Resiliencia** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests` |
-| **App y Persistencia** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests` |
-| **Automatización UI** | `PDFTakipUITests` |
+| **Emparejamiento y lenguaje** | `WordMatcherEngineTests`, `TextNormalizerTests`, `SpeechToleranceTests` |
+| **Seguimiento en tiempo real** | `RealTimeTrackingQATests`, `TwentyLevelMatrixAndDominoTests`, `EkstremAndTransitionTests` |
+| **Sonido, red y resistencia** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests` |
+| **Aplicación y persistencia** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests` |
+| **Automatización de la interfaz** | `PDFTakipUITests` |
 
 </details>
 
@@ -257,21 +261,21 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-El estilo de código se mantiene con `.swiftformat` y `.swiftlint.yml`, y los análisis de seguridad se ejecutan automáticamente mediante `codeql.yml`.
+El estilo del código se mantiene mediante las reglas de `.swiftformat` y `.swiftlint.yml`; las comprobaciones de seguridad se ejecutan automáticamente a través de `codeql.yml`.
 
 ---
 
 <a id="privacidad"></a>
-## 🔒 Privacidad y Seguridad
+## 🔒 Privacidad y seguridad
 
-- **Cero Secretos Incrustados:** Las claves permanecen estrictamente dentro del `Keychain` local del dispositivo.
-- **Arquitectura Offline-First:** El reconocimiento de voz en el dispositivo de Apple y el diccionario del sistema no requieren conexión a internet.
-- **Flujo de Datos Transparente:** La explicación de palabras con IA solo envía la palabra seleccionada y el contexto de su oración cuando el usuario la activa explícitamente, declarado por completo en `PrivacyInfo.xcprivacy`.
+- **Cero información confidencial incrustada:** las claves se almacenan únicamente en el `Keychain` interno del dispositivo.
+- **Arquitectura con prioridad offline:** el reconocimiento interno de Apple y el diccionario del sistema no requieren conexión a Internet.
+- **Flujo de datos transparente:** la explicación de la palabra generada por la inteligencia artificial solo envía la palabra en cuestión y el contexto de la frase cuando el usuario la activa; la declaración `PrivacyInfo.xcprivacy` es completa.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Escucha, te sigue y nunca te deja perder tu turno.*
+**t'Lectio** — *Escucha, sigue y evita que te pierdas tu turno.*
 
 </div>
