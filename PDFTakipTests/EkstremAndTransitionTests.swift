@@ -113,7 +113,9 @@ final class EkstremAndTransitionTests: XCTestCase {
     /// Ekstrem+++++: Eşzamanlı kaos — 500 kelimelik belge + ses kesintisi + önbellek temizliği +
     /// metin dışı gürültü + toparlanma döngüsünde çökme veya sınır dışı indeks olmamalı.
     func testEkstremFivePlusSimultaneousChaosNeverCrashesOrJumpsUnsafely() {
-        let words = (0..<500).map { "kelime\($0)" }
+        var words = (0..<500).map { "kelime\($0)" }
+        // Uzak test kelimesi kelime4 ile aynı öneki paylaşmamalı (yoksa "kelime490" -> "kelime4" %80 önek benzerliği verir)
+        words[490] = "sonparagrafa"
         let engine = WordMatcherEngine()
         engine.configure(
             tokens: makeTokens(words),
@@ -133,7 +135,7 @@ final class EkstremAndTransitionTests: XCTestCase {
         engine.trimTransientCaches()
         XCTAssertEqual(engine.trackingState, .recoveringFromStall)
 
-        for noise in ["alo sesim geliyor mu", "telefon caliyor kapat", "kelime490"] {
+        for noise in ["alo sesim geliyor mu", "telefon caliyor kapat", "sonparagrafa"] {
             let result = engine.processTranscript(noise, isFinal: true, source: .deepgram)
             XCTAssertNil(result, "Kaos anında tek uzak kelime veya gürültü imleci sıçratmamalı: \(noise)")
         }
