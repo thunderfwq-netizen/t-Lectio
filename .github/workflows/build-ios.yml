@@ -1,0 +1,336 @@
+name: iOS Build & Test (t'Lectio)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+  pull_request:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS Runner (varsayilan: macos-15-intel)"
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-26-intel
+          - macos-26
+          - xcode-27
+      configuration:
+        description: "Derleme yapilandirmasi"
+        type: choice
+        default: Release
+        options:
+          - Release
+          - Debug
+      run_tests:
+        description: "Birim testlerini calistir"
+        type: boolean
+        default: true
+      create_release:
+        description: "GitHub Release olustur"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SCHEME: PDFTakip
+  PROJECT_NAME: PDFTakip.xcodeproj
+  EXPECTED_BUNDLE_ID: com.tlectio.app
+  IPA_NAME: tLectio.ipa
+  MAX_BUILD_SEC: "300"
+
+jobs:
+  build-and-package:
+    name: Build, Verify & Package (tLectio.ipa)
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 25
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Cache Tools & DerivedData
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/ci-tools
+            build/Build/Intermediates.noindex
+          key: ios-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift') }}
+          restore-keys: |
+            ios-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Preflight, Quality Gate & XcodeGen
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p logs dist ~/.cache/ci-tools
+
+          # 1. Info.plist ve kaynak kalite kontrolu
+          plutil -lint PDFTakip/Resources/Info.plist
+          if grep -rnE '(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|dg_[A-Za-z0-9]{20,})' PDFTakip/; then
+            echo "::error::Kaynak kodda sabit API anahtari tespit edildi."
+            exit 1
+          fi
+          if grep -rnE '\b(try!|as!)\b' PDFTakip/; then
+            echo "::error::Uygulama kodunda guvensiz try! / as! tespit edildi."
+            exit 1
+          fi
+          SWIFT_COUNT=$(find PDFTakip -name '*.swift' | wc -l | tr -d ' ')
+          echo "Quality Gate OK: ${SWIFT_COUNT} Swift dosyasi temiz."
+
+          # 2. Prebuilt XcodeGen (SettingPresets dahil tam artifactbundle korunur, ~2 sn)
+          XCODEGEN_DIR="$HOME/.cache/ci-tools/xcodegen-bundle"
+          XCODEGEN_BIN=""
+          if [ -d "$XCODEGEN_DIR" ]; then
+            XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1 || true)
+          fi
+          if [ -z "$XCODEGEN_BIN" ] || [ ! -x "$XCODEGEN_BIN" ]; then
+            rm -rf "$XCODEGEN_DIR"
+            mkdir -p "$XCODEGEN_DIR"
+            curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip
+            unzip -q -o /tmp/xcodegen.zip -d "$XCODEGEN_DIR"
+            rm -f /tmp/xcodegen.zip
+            XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1)
+            chmod +x "$XCODEGEN_BIN"
+          fi
+          "$XCODEGEN_BIN" generate --spec project.yml
+
+      - name: Build iOS App
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          T_START=$(date +%s)
+          CONFIG="${{ inputs.configuration || 'Release' }}"
+          JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
+          DSYM_FMT="dwarf"
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then DSYM_FMT="dwarf-with-dsym"; fi
+          echo "Xcode ${CONFIG} derlemesi basliyor (${JOBS} paralel is)..."
+
+          (
+            while true; do
+              sleep 20
+              echo "... derleme suruyor ($(date -u +%H:%M:%S) UTC)"
+            done
+          ) &
+          HEARTBEAT_PID=$!
+          disown "${HEARTBEAT_PID}" 2>/dev/null || true
+          trap 'kill "${HEARTBEAT_PID}" 2>/dev/null || true' EXIT
+
+          set +e
+          xcodebuild \
+            -project "${PROJECT_NAME}" \
+            -scheme "${SCHEME}" \
+            -configuration "${CONFIG}" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -parallelizeTargets \
+            -jobs "${JOBS}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            SWIFT_COMPILATION_MODE=incremental \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            DEBUG_INFORMATION_FORMAT="${DSYM_FMT}" \
+            build 2>&1 | tee logs/build.log | { grep -E --line-buffered '(SwiftCompile|SwiftDriver|SwiftEmitModule|CompileSwift|Ld |Link |Linking |ProcessInfoPlistFile|CompileAssetCatalog|BUILD SUCCEEDED|BUILD FAILED|error:|warning:)' || true; }
+          BUILD_EXIT=${PIPESTATUS[0]}
+          set -e
+          kill "${HEARTBEAT_PID}" 2>/dev/null || true
+          trap - EXIT
+
+          BUILD_SEC=$(( $(date +%s) - T_START ))
+          echo "build_sec=${BUILD_SEC}" >> "$GITHUB_OUTPUT"
+          echo "Derleme suresi: ${BUILD_SEC} sn"
+
+          if [ "$BUILD_SEC" -gt "$MAX_BUILD_SEC" ]; then
+            echo "::warning::Build suresi esigi asti (${BUILD_SEC}s > ${MAX_BUILD_SEC}s)"
+          fi
+
+          if [ "$BUILD_EXIT" -ne 0 ]; then
+            echo "::error::iOS derlemesi basarisiz (exit ${BUILD_EXIT})."
+            grep -E "error:" logs/build.log | tail -n 60 || true
+            exit "$BUILD_EXIT"
+          fi
+
+      - name: Package & Verify Unsigned IPA
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          CONFIG="${{ inputs.configuration || 'Release' }}"
+          APP_PATH="build/Build/Products/${CONFIG}-iphoneos/${SCHEME}.app"
+          DSYM_PATH="build/Build/Products/${CONFIG}-iphoneos/${SCHEME}.app.dSYM"
+
+          test -d "$APP_PATH"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${APP_PATH}/Info.plist")
+          test "$BUNDLE_ID" = "$EXPECTED_BUNDLE_ID"
+
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry "dist/${IPA_NAME}" Payload
+          rm -rf Payload
+
+          if [ -d "$DSYM_PATH" ]; then
+            ditto -c -k --sequesterRsrc --keepParent "$DSYM_PATH" "dist/tLectio-dSYMs.zip"
+          fi
+
+          (cd dist && shasum -a 256 "${IPA_NAME}" > "${IPA_NAME}.sha256")
+          IPA_SIZE=$(du -h "dist/${IPA_NAME}" | awk '{print $1}')
+          echo "ipa_size=${IPA_SIZE}" >> "$GITHUB_OUTPUT"
+
+          cat > dist/build-manifest.json <<EOF
+          {
+            "app": "t'Lectio",
+            "bundle_id": "${BUNDLE_ID}",
+            "configuration": "${CONFIG}",
+            "build_number": "${GITHUB_RUN_NUMBER}",
+            "commit": "${GITHUB_SHA}",
+            "ipa_size": "${IPA_SIZE}",
+            "build_seconds": ${{ steps.build.outputs.build_sec }}
+          }
+          EOF
+          echo "Paket hazir: dist/${IPA_NAME} (${IPA_SIZE})"
+
+      - name: Run Unit Tests & Coverage
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests == true }}
+        id: tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          T_START=$(date +%s)
+          SIM_DEST=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin).get("devices", {})
+          for rt, devs in sorted(data.items(), reverse=True):
+              if "iOS" not in rt: continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      udid = d["udid"]
+                      print(f"platform=iOS Simulator,id={udid}")
+                      sys.exit(0)
+          print("platform=iOS Simulator,name=iPhone 16")
+          ')
+
+          # Push ve PR'da temel regresyon paketi her zaman calisir; manuel/tag kosularinda 20 seviyeli stres dahil tam paket calisir
+          TEST_ARGS=()
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" || "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TEST_SUITE_LABEL="Tam Paket (20 Seviye + Stres)"
+            TEST_ARGS+=("-only-testing:PDFTakipTests")
+          else
+            TEST_SUITE_LABEL="Temel Regresyon Paketi"
+            TEST_ARGS+=(
+              "-only-testing:PDFTakipTests/WordMatcherEngineTests"
+              "-only-testing:PDFTakipTests/DeepgramReconnectTests"
+              "-only-testing:PDFTakipTests/CoreReliabilityTests"
+              "-only-testing:PDFTakipTests/RealTimeTrackingQATests"
+              "-only-testing:PDFTakipTests/CriticalReliabilityAndBackpressureTests"
+              "-only-testing:PDFTakipTests/EkstremAndTransitionTests"
+            )
+          fi
+          echo "test_suite=${TEST_SUITE_LABEL}" >> "$GITHUB_OUTPUT"
+
+          rm -rf TestResults.xcresult
+          set +e
+          xcodebuild \
+            -project "${PROJECT_NAME}" \
+            -scheme "${SCHEME}" \
+            -configuration Debug \
+            -destination "${SIM_DEST}" \
+            -derivedDataPath build \
+            -enableCodeCoverage YES \
+            -resultBundlePath TestResults.xcresult \
+            "${TEST_ARGS[@]}" \
+            CODE_SIGNING_ALLOWED=NO \
+            ENABLE_TESTABILITY=YES \
+            test 2>&1 | tee logs/test.log | { grep -E '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
+          TEST_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          echo "test_sec=$(( $(date +%s) - T_START ))" >> "$GITHUB_OUTPUT"
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo "test_status=Basarisiz (exit ${TEST_EXIT})" >> "$GITHUB_OUTPUT"
+            echo "::error::Birim testleri basarisiz (exit ${TEST_EXIT})."
+            tail -n 60 logs/test.log
+            exit "$TEST_EXIT"
+          fi
+          echo "test_status=Gecti (${TEST_SUITE_LABEL})" >> "$GITHUB_OUTPUT"
+
+          COV=$(xcrun xccov view --report --only-targets --json TestResults.xcresult 2>/dev/null | python3 -c '
+          import json, sys
+          try:
+              targets = json.load(sys.stdin)
+              for t in targets:
+                  if t.get("name") == "PDFTakip.app":
+                      cov = t.get("lineCoverage", 0) * 100
+                      print(f"{cov:.1f}%")
+                      sys.exit(0)
+              print("N/A")
+          except Exception:
+              print("N/A")
+          ')
+          echo "coverage=${COV}" >> "$GITHUB_OUTPUT"
+          echo "Testler gecti — Kapsam: ${COV}"
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: tLectio-Unsigned-IPA
+          path: dist/
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.create_release == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if [[ "$TAG_NAME" != v* ]]; then
+            TAG_NAME="v1.0.${GITHUB_RUN_NUMBER}"
+          fi
+          gh release view "$TAG_NAME" >/dev/null 2>&1 || \
+            gh release create "$TAG_NAME" --title "t'Lectio ${TAG_NAME}" --notes "Otomatik unsigned IPA derlemesi (Build #${GITHUB_RUN_NUMBER})."
+          for asset in dist/*; do
+            gh release upload "$TAG_NAME" "$asset" --clobber
+          done
+
+      - name: Build Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## t'Lectio iOS Build Ozeti"
+            echo "| Metrik | Deger |"
+            echo "|---|---|"
+            echo "| Runner | \`${{ runner.os }} (${{ runner.arch }})\` |"
+            echo "| Derleme Durumu / Suresi | ${{ steps.build.outcome }} (${{ steps.build.outputs.build_sec || '-' }} sn) |"
+            echo "| Test Durumu | ${{ steps.tests.outputs.test_status || steps.tests.outcome }} |"
+            echo "| Test Suresi / Kapsam | ${{ steps.tests.outputs.test_sec || '-' }} sn / ${{ steps.tests.outputs.coverage || 'Atlandi' }} |"
+            echo "| IPA Boyutu | ${{ steps.package.outputs.ipa_size || '-' }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
