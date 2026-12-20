@@ -276,8 +276,15 @@ final class WordMatcherEngine {
         let recentSpoken = Array(spokenWords.suffix(4))
         let isDuplicateTail = (recentSpoken == lastProcessedTail)
         if isDuplicateTail {
+            let activeStallDelay = toleranceTuning?.offTextDelaySeconds ?? stallThresholdSeconds
+            let fastDelay = min(2.35, max(1.0, activeStallDelay * 0.47))
+            if let lastAdv = lastAdvanceTimestamp, now.timeIntervalSince(lastAdv) >= fastDelay {
+                if let fastHit = attemptFastIndexedTrigramRecovery(recentSpoken: recentSpoken, isFinal: isFinal) {
+                    return commitAdvance(to: fastHit.index, matchedSpan: 3, wasWideResync: true, confidence: fastHit.confidence, now: now)
+                }
+            }
             let anchor = lastAdvanceTimestamp ?? firstUnmatchedSpeechTimestamp ?? now
-            if now.timeIntervalSince(anchor) >= stallThresholdSeconds {
+            if isFinal && now.timeIntervalSince(anchor) >= activeStallDelay {
                 return evaluateStallRecoveryOrOffText(recentSpoken: recentSpoken, now: now)
             }
             return nil
@@ -457,6 +464,21 @@ final class WordMatcherEngine {
             rejectedFalseMatchesCount += 1
         }
 
+        // 2.8 Öncelik: Hızlı O(1) Ters İndeks 3-Kelime (Trigram) Kurtarma (~2 sn, ileri & geri, çelişki korumalı)
+        let activeStallDelay = toleranceTuning?.offTextDelaySeconds ?? stallThresholdSeconds
+        let fastRecoveryDelay = min(2.35, max(1.0, activeStallDelay * 0.47))
+        if let lastAdv = lastAdvanceTimestamp, now.timeIntervalSince(lastAdv) >= fastRecoveryDelay {
+            if let fastHit = attemptFastIndexedTrigramRecovery(recentSpoken: recentSpoken, isFinal: isFinal) {
+                return commitAdvance(
+                    to: fastHit.index,
+                    matchedSpan: 3,
+                    wasWideResync: true,
+                    confidence: fastHit.confidence,
+                    now: now
+                )
+            }
+        }
+
         // 3. Öncelik (Sınıf / Uzak Ses Kurtarma): geçici (partial) dalgalanmalarda erken sıçramayı önle
         if isFinal && wideResyncEnabled && recentSpoken.count >= 2 {
             let meaningfulCount = recentSpoken.filter {
@@ -464,6 +486,17 @@ final class WordMatcherEngine {
             }.count
             if meaningfulCount >= 2 {
                 unmatchedStreak += 1
+                // Güçlü 3'lü trigram ilk eşleşmeyen final pakette bile O(1) hızında yakalanabilir
+                if unmatchedStreak == 1 && recentSpoken.count >= 3,
+                   let fastHit = attemptFastIndexedTrigramRecovery(recentSpoken: recentSpoken, isFinal: true) {
+                    return commitAdvance(
+                        to: fastHit.index,
+                        matchedSpan: 3,
+                        wasWideResync: true,
+                        confidence: fastHit.confidence,
+                        now: now
+                    )
+                }
                 if unmatchedStreak >= 2 {
                     if let resyncTarget = attemptWideResync(
                         recentSpoken: recentSpoken,
@@ -479,6 +512,82 @@ final class WordMatcherEngine {
         // 4. Öncelik: 5 Saniyelik Ses-Aktif Takılma Kurtarma ve PDF Dışı Konuşma (Off-Text) Tespiti
         guard isFinal else { return nil }
         return evaluateStallRecoveryOrOffText(recentSpoken: recentSpoken, now: now)
+    }
+
+    /// O(1) ters kelime indeksi üzerinden ileri (0...+220) ve geri (-80...-1) bölgelerde
+    /// 3 kelimelik (trigram) hızlı kurtarma yapar. Çelişki korumaları:
+    /// - En az 2 anlamlı (stop-word olmayan, 4+ harf) kelime şartı
+    /// - Partial (isFinal: false) akışta daha sıkı eşik (%85) ve belirsiz çift uzak eşleşmede erteleme
+    /// - Çoklu eşleşmelerde ileri yön önceliği + yakınlık ağırlıklı en iyi aday seçimi
+    private func attemptFastIndexedTrigramRecovery(
+        recentSpoken: [String],
+        isFinal: Bool
+    ) -> (index: Int, confidence: Double)? {
+        guard recentSpoken.count >= 3, currentIndex < tokens.count else { return nil }
+        let n = recentSpoken.count
+        let w0 = recentSpoken[n - 3]
+        let w1 = recentSpoken[n - 2]
+        let w2 = recentSpoken[n - 1]
+
+        let meaningfulCount = [w0, w1, w2].filter {
+            !TextNormalizer.shortStopWords.contains($0) && $0.count >= 4
+        }.count
+        guard meaningfulCount >= 2 else { return nil }
+
+        let allowArt = speechTolerance != .standard
+        let minSim: Double = isFinal ? 0.82 : 0.85
+
+        var candidates: [(index: Int, confidence: Double, rankScore: Double, isForward: Bool, distance: Int)] = []
+
+        // İleri O(1) adayları (0...+220)
+        let fwdEnd = min(tokens.count - 1, currentIndex + 220)
+        if currentIndex <= fwdEnd {
+            let fwdHits = indexedPositions(for: w2, in: currentIndex...fwdEnd)
+            for idx in fwdHits where idx >= 2 {
+                let s1 = effectiveSimilarity(spoken: w1, target: tokens[idx - 1].normalizedText, allowArticulatory: allowArt)
+                guard s1 >= minSim else { continue }
+                let s0 = effectiveSimilarity(spoken: w0, target: tokens[idx - 2].normalizedText, allowArticulatory: allowArt)
+                guard s0 >= minSim else { continue }
+                let avg = (1.0 + s1 + s0) / 3.0
+                let dist = idx - currentIndex
+                let rank = avg + 0.04 - (Double(dist) * 0.0005)
+                candidates.append((idx, avg, rank, true, dist))
+            }
+        }
+
+        // Geri O(1) adayları (-80...-1)
+        if currentIndex >= 3 {
+            let backStart = max(2, currentIndex - 80)
+            let backEnd = min(tokens.count - 1, currentIndex - 1)
+            if backStart <= backEnd {
+                let backHits = indexedPositions(for: w2, in: backStart...backEnd)
+                for idx in backHits where idx >= 2 {
+                    let s1 = effectiveSimilarity(spoken: w1, target: tokens[idx - 1].normalizedText, allowArticulatory: allowArt)
+                    guard s1 >= minSim else { continue }
+                    let s0 = effectiveSimilarity(spoken: w0, target: tokens[idx - 2].normalizedText, allowArticulatory: allowArt)
+                    guard s0 >= minSim else { continue }
+                    let avg = (1.0 + s1 + s0) / 3.0
+                    let dist = currentIndex - idx
+                    let rank = avg - (Double(dist) * 0.0007)
+                    candidates.append((idx, avg, rank, false, dist))
+                }
+            }
+        }
+
+        guard !candidates.isEmpty else { return nil }
+        candidates.sort { $0.rankScore > $1.rankScore }
+        let best = candidates[0]
+
+        // Belirsiz tekrarlayan uzak kalıp koruması: partial akışta 2+ uzak aday çok yakınsa isFinal'i bekle
+        if !isFinal && candidates.count >= 2 && best.distance > 35 {
+            let second = candidates[1]
+            if abs(best.rankScore - second.rankScore) < 0.03 {
+                partialJumpGuardsCount += 1
+                return nil
+            }
+        }
+
+        return (best.index, best.confidence)
     }
 
     /// Ses geldiği halde imleç 5 saniye boyunca hareket etmediyse O(1) indeks + kademeli tarama yapar.

@@ -384,4 +384,49 @@ final class WordMatcherEngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(resumed?.newWordIndex ?? 0, 7)
         XCTAssertEqual(engine.trackingState, .tracking)
     }
+
+    // MARK: - Hızlı O(1) Trigram Kurtarma ve Çelişki Koruması Testleri
+    func testFastO1TrigramRecoveryAtTwoSecondsForwardAndBackward() {
+        let words = [
+            "birinci", "paragraf", "giris", "cumlesi", "burada", "basliyor",
+            "aradaki", "diger", "uzun", "aciklama", "metni", "devam", "ediyor",
+            "ikinci", "bolum", "hukuk", "tarihi", "incelemesi", "yapiliyor",
+            "ucuncu", "bolum", "anayasa", "mahkemesi", "kararlari", "anlatiliyor"
+        ]
+        let engine = makeEngine(words: words, lookahead: 6, wideResync: true)
+        let t0 = Date()
+
+        // Normal başlangıç
+        let u0 = engine.processTranscript("birinci paragraf", isFinal: true, now: t0)
+        XCTAssertEqual(u0?.newWordIndex, 1)
+
+        // 2.2 saniye sonra (5 sn beklemeden) ileriye atlama — partial olsa bile 3 güçlü anlamlı kelimeyle yakalar
+        let tFwd = t0.addingTimeInterval(2.5)
+        let fwd = engine.processTranscript("anayasa mahkemesi kararlari", isFinal: false, now: tFwd)
+        XCTAssertNotNil(fwd, "2.5 saniyede ileri 3'lü O(1) trigram yakalanmalı")
+        XCTAssertEqual(fwd?.newWordIndex, 23)
+        XCTAssertEqual(engine.trackingState, .tracking)
+
+        // 2.2 saniye sonra geriye dönüş (önceki bölüme geri okuma)
+        let tBack = tFwd.addingTimeInterval(2.5)
+        let back = engine.processTranscript("hukuk tarihi incelemesi", isFinal: false, now: tBack)
+        XCTAssertNotNil(back, "2.5 saniyede geri 3'lü O(1) trigram yakalanmalı")
+        XCTAssertEqual(back?.newWordIndex, 17)
+        XCTAssertEqual(engine.trackingState, .tracking)
+    }
+
+    func testFastTrigramRejectsStopWordsOnPartialWithoutOffText() {
+        let words = [
+            "baslangic", "kelimesi", "ile", "okuma", "devam", "ediyor",
+            "ve", "bir", "de", "diger", "konular", "var", "burada", "cok", "uzun", "metin"
+        ]
+        let engine = makeEngine(words: words, lookahead: 4, wideResync: true)
+        let t0 = Date()
+        _ = engine.processTranscript("baslangic kelimesi", isFinal: true, now: t0)
+
+        // Stop-word ağırlıklı 3 kelimelik partial sıçrama yapmamalı ve offText tetiklememeli
+        let badPartial = engine.processTranscript("ve bir de", isFinal: false, now: t0.addingTimeInterval(2.5))
+        XCTAssertNil(badPartial)
+        XCTAssertEqual(engine.trackingState, .tracking)
+    }
 }
