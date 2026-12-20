@@ -1,4 +1,5 @@
 import XCTest
+import CoreGraphics
 @testable import PDFTakip
 
 /// Geçici (partial) transkript koruma mekanizması, yeni bulut STT meta verileri ve
@@ -8,13 +9,13 @@ final class PartialGuardAndCloudSTTTests: XCTestCase {
     private func makeTokens(_ text: String) -> [WordToken] {
         text.split(separator: " ").enumerated().map { idx, word in
             let raw = String(word)
-            let norm = TextNormalizer.normalize(raw, localeIdentifier: "tr_TR")
             return WordToken(
                 id: idx,
-                rawText: raw,
-                normalizedText: norm,
+                index: idx,
                 pageIndex: 0,
-                boundingBox: CGRect(x: CGFloat(idx * 40), y: 100, width: 35, height: 18),
+                rawText: raw,
+                normalizedText: TextNormalizer.normalizeWord(raw, localeIdentifier: "tr_TR"),
+                bounds: CGRect(x: CGFloat(idx * 40), y: 100, width: 35, height: 18),
                 sentenceIndex: 0
             )
         }
@@ -23,8 +24,14 @@ final class PartialGuardAndCloudSTTTests: XCTestCase {
     func testPartialTranscriptDoesNotTriggerPrematureFarJumpOrOffText() {
         let engine = WordMatcherEngine()
         let tokens = makeTokens("birinci kelime ikinci kelime ucuncu kelime dorduncu kelime besinci kelime altinci kelime")
-        engine.loadTokens(tokens)
-        engine.wideResyncEnabled = true
+        engine.configure(
+            tokens: tokens,
+            startIndex: 0,
+            lookaheadWindow: 8,
+            classroomMode: true,
+            wideResyncEnabled: true,
+            localeIdentifier: "tr_TR"
+        )
 
         // 1. Adım: Yakın normal ilerleme (partial bile olsa 1 adım anında ilerler)
         let first = engine.processTranscript("birinci", isFinal: false)

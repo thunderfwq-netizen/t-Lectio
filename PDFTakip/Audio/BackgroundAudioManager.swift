@@ -48,16 +48,12 @@ final class BackgroundAudioManager {
     }
 
     var hasMicrophonePermission: Bool {
-        AVAudioSession.sharedInstance().recordPermission == .granted
+        AVAudioApplication.shared.recordPermission == .granted
     }
 
     func requestMicrophonePermission() async -> Bool {
         if hasMicrophonePermission { return true }
-        return await withCheckedContinuation { continuation in
-            AVAudioSession.sharedInstance().requestRecordPermission { granted in
-                continuation.resume(returning: granted)
-            }
-        }
+        return await AVAudioApplication.requestRecordPermission()
     }
 
     /// Uygulama ön plandayken "Başlat" butonuna dokunulduğunda çağrılır.
