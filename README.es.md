@@ -9,7 +9,7 @@
 <br/>
 <br/>
 
-**[🇹🇷 Türkçe](README.md)** &nbsp;·&nbsp; **[🇬🇧 English](README.en.md)** &nbsp;·&nbsp; **🇪🇸 Español**
+**[<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](README.md)** &nbsp;·&nbsp; **[<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English](README.en.md)** &nbsp;·&nbsp; **<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español**
 
 <br/>
 
