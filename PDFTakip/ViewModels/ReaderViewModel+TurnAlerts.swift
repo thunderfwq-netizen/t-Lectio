@@ -79,12 +79,15 @@ extension ReaderViewModel {
             }
         }
 
-        // Yakın STT harf hatası veya peltek telaffuz toleransı
+        // Yakın STT harf hatası, amfi yankısı veya peltek telaffuz toleransı
         if kw.count >= 5 {
             if TextNormalizer.similarity(spoken, kw) >= 0.78 {
                 return true
             }
             if SpeechArticulationEngine.similarity(spoken: rawSpoken, target: rawKeyword, profile: .articulatory) >= 0.80 {
+                return true
+            }
+            if TextNormalizer.phoneticSimilarity(spoken, kw) >= 0.78 {
                 return true
             }
         } else if kw.count == 4 && spoken.count >= 4 && spoken.first == kw.first {
@@ -105,7 +108,10 @@ extension ReaderViewModel {
         let newTokens = TextNormalizer.tokenizeTranscript(transcript, localeIdentifier: settings.speechLanguage.rawValue)
         guard !newTokens.isEmpty else { return transcript }
 
-        if now.timeIntervalSince(recentTriggerBufferUpdatedAt) > 6.0 {
+        let isLargeHall = isAmphitheaterModeEnabled || (settings.classroomModeEnabled && settings.classroomSensitivity == .ultraDistant)
+        let bufferTimeout: TimeInterval = isLargeHall ? 10.0 : 6.0
+        let maxBufferWords = isLargeHall ? 36 : 24
+        if now.timeIntervalSince(recentTriggerBufferUpdatedAt) > bufferTimeout {
             recentTriggerWords.removeAll(keepingCapacity: true)
         }
         recentTriggerBufferUpdatedAt = now
@@ -126,8 +132,8 @@ extension ReaderViewModel {
 
         if overlap < newTokens.count {
             recentTriggerWords.append(contentsOf: newTokens.dropFirst(overlap))
-            if recentTriggerWords.count > 24 {
-                recentTriggerWords.removeFirst(recentTriggerWords.count - 24)
+            if recentTriggerWords.count > maxBufferWords {
+                recentTriggerWords.removeFirst(recentTriggerWords.count - maxBufferWords)
             }
         }
         return recentTriggerWords.joined(separator: " ")
@@ -145,7 +151,7 @@ extension ReaderViewModel {
         let locale = Locale(identifier: localeIdentifier)
         let recentTokens = TextNormalizer.tokenizeTranscript(transcript, localeIdentifier: localeIdentifier)
         guard !recentTokens.isEmpty else { return nil }
-        let tailWords = Array(recentTokens.suffix(18))
+        let tailWords = Array(recentTokens.suffix(24))
         let tailPhrase = tailWords.joined(separator: " ")
         let foldedTailPhrase = foldTurkishDiacritics(tailPhrase)
 
@@ -204,9 +210,12 @@ extension ReaderViewModel {
 
     static func containsClassroomCalloutCue(in transcript: String, localeIdentifier: String) -> Bool {
         let cues: Set<String> = [
-            "oku", "okusun", "okur", "devam", "sira", "sıra", "siradaki", "sıradaki",
-            "kalk", "buyur", "arkadas", "arkadaş", "kaldigimiz", "kaldığımız", "basla", "başla",
-            "senden", "sende", "hocam"
+            "oku", "okusun", "okur", "okuyalim", "okuyalım", "okuyabilir",
+            "devam", "sira", "sıra", "siradaki", "sıradaki",
+            "kalk", "buyur", "buyurun", "arkadas", "arkadaş", "arkadaslar", "arkadaşlar",
+            "kaldigimiz", "kaldığımız", "basla", "başla",
+            "senden", "sende", "hocam", "soz", "söz", "mikrofon",
+            "cevap", "soru", "dinliyoruz", "arka", "arkadaki", "ondeki", "öndeki"
         ]
         let tokens = TextNormalizer.tokenizeTranscript(transcript, localeIdentifier: localeIdentifier)
         return tokens.suffix(16).contains { tok in
@@ -308,9 +317,23 @@ extension ReaderViewModel {
             let pulse3 = DispatchWorkItem {
                 AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
             }
-            vibrationBurstWorkItems = [pulse2, pulse3]
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: pulse2)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.90, execute: pulse3)
+            let isLargeHall = isAmphitheaterModeEnabled || (settings.classroomModeEnabled && settings.classroomSensitivity == .ultraDistant)
+            if isLargeHall {
+                let pulse4 = DispatchWorkItem {
+                    if UIApplication.shared.applicationState == .active {
+                        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                    }
+                    AudioServicesPlayAlertSound(kSystemSoundID_Vibrate)
+                }
+                vibrationBurstWorkItems = [pulse2, pulse3, pulse4]
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: pulse2)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.90, execute: pulse3)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.35, execute: pulse4)
+            } else {
+                vibrationBurstWorkItems = [pulse2, pulse3]
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: pulse2)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.90, execute: pulse3)
+            }
         }
 
         // Uygulama dışındayken: PiP'i hemen kapat ve Time-Sensitive bildirimle titreşim + tek dokunuşta dönüş sağla
@@ -333,7 +356,8 @@ extension ReaderViewModel {
             self.refreshPiPCard()
         }
         nameAlertDismissWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6.0, execute: work)
+        let bannerDuration: TimeInterval = (isAmphitheaterModeEnabled || (settings.classroomModeEnabled && settings.classroomSensitivity == .ultraDistant)) ? 8.0 : 6.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + bannerDuration, execute: work)
     }
 
     private func postTurnAlertNotification(label: String, timestamp: Date) {

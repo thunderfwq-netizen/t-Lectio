@@ -1,14 +1,15 @@
 import Foundation
 import AVFAudio
 
-/// 3 konuşma motorunu (Apple SpeechAnalyzer iOS 26/27, Apple SFSpeechRecognizer Watchdog, Deepgram Nova-3)
-/// ve BackgroundAudioManager yaşam döngüsünü ReaderViewModel'den ayıran bağımsız ses koordinatörü.
+/// Konuşma motorlarını (Apple SpeechAnalyzer, Apple SFSpeechRecognizer, Deepgram Nova-3 ve
+/// diğer bulut STT sağlayıcıları) ve BackgroundAudioManager yaşam döngüsünü ReaderViewModel'den ayıran bağımsız ses koordinatörü.
 @MainActor
 final class SpeechPipelineCoordinator {
     private let audioManager = BackgroundAudioManager()
     private let appleAnalyzerSTT = SpeechAnalyzerService()
     private let appleSTT = SpeechRecognizerService()
     private let deepgramSTT = DeepgramWebSocketService()
+    private let cloudSTT = CloudSTTStreamingService()
 
     private(set) var isListening: Bool = false
     private var isStarting: Bool = false
@@ -65,6 +66,15 @@ final class SpeechPipelineCoordinator {
                 return "Deepgram bağlantı adresi oluşturulamadı."
             }
             return "Hazır: Mikrofon, Keychain anahtarı ve Deepgram \(settings.deepgramModel.displayName) doğrulandı."
+        case .speechmatics, .assemblyAI, .googleCloudSTT, .gladia, .azureSpeech, .elevenLabsScribe:
+            guard let apiKey = KeychainHelper.loadAPIKey(for: settings.sttEngine), !apiKey.isEmpty else {
+                return "\(settings.sttEngine.shortDisplayName) API anahtarı eksik. Bağlantılar bölümünden anahtar ekleyin."
+            }
+            if settings.sttEngine.requiresRegion {
+                let region = KeychainHelper.loadAzureRegion()
+                return "Hazır: Mikrofon, \(settings.sttEngine.shortDisplayName) anahtarı ve bölge (\(region)) doğrulandı."
+            }
+            return "Hazır: Mikrofon, Keychain anahtarı ve \(settings.sttEngine.rawValue) (\(settings.speechLanguage.displayName)) doğrulandı."
         }
     }
 
@@ -77,7 +87,7 @@ final class SpeechPipelineCoordinator {
         startGeneration &+= 1
         let myGeneration = startGeneration
 
-        // Mikrofon izni zaten verilmisse Deepgram WebSocket + AVAudioEngine sifir await gecikmesiyle paralel baslar
+        // Mikrofon izni zaten verilmisse bulut motorlari sifir await gecikmesiyle baslar
         if settings.sttEngine == .deepgramCloud && audioManager.hasMicrophonePermission {
             startTask?.cancel()
             startTask = nil
@@ -89,6 +99,23 @@ final class SpeechPipelineCoordinator {
                 apiKey: apiKey,
                 settings: settings,
                 keyterms: documentKeyterms,
+                fallbackHints: initialContextualHints,
+                expectedGeneration: myGeneration
+            )
+            return
+        }
+
+        if settings.sttEngine.isCloudProvider && settings.sttEngine != .deepgramCloud && audioManager.hasMicrophonePermission {
+            startTask?.cancel()
+            startTask = nil
+            guard let apiKey = KeychainHelper.loadAPIKey(for: settings.sttEngine), !apiKey.isEmpty else {
+                onError?("\(settings.sttEngine.shortDisplayName) motoru için Ayarlar > Bağlantılar ekranından API anahtarı ekleyin.")
+                return
+            }
+            startWithCloudSTT(
+                engine: settings.sttEngine,
+                apiKey: apiKey,
+                settings: settings,
                 fallbackHints: initialContextualHints,
                 expectedGeneration: myGeneration
             )
@@ -143,6 +170,20 @@ final class SpeechPipelineCoordinator {
                     fallbackHints: initialContextualHints,
                     expectedGeneration: myGeneration
                 )
+
+            case .speechmatics, .assemblyAI, .googleCloudSTT, .gladia, .azureSpeech, .elevenLabsScribe:
+                guard !Task.isCancelled, startGeneration == myGeneration else { return }
+                guard let apiKey = KeychainHelper.loadAPIKey(for: settings.sttEngine), !apiKey.isEmpty else {
+                    onError?("\(settings.sttEngine.shortDisplayName) motoru için Ayarlar > Bağlantılar ekranından API anahtarı ekleyin.")
+                    return
+                }
+                startWithCloudSTT(
+                    engine: settings.sttEngine,
+                    apiKey: apiKey,
+                    settings: settings,
+                    fallbackHints: initialContextualHints,
+                    expectedGeneration: myGeneration
+                )
             }
         }
     }
@@ -158,6 +199,7 @@ final class SpeechPipelineCoordinator {
         appleAnalyzerSTT.stop()
         appleSTT.stop()
         deepgramSTT.stop()
+        cloudSTT.stop()
         isListening = false
         onListeningStateChanged?(false)
         onAudioLevel?(0.0)
@@ -385,6 +427,77 @@ final class SpeechPipelineCoordinator {
         }
     }
 
+    private func startWithCloudSTT(
+        engine: STTEngineMode,
+        apiKey: String,
+        settings: AppSettings,
+        fallbackHints: [String],
+        expectedGeneration: UInt64
+    ) {
+        let region = KeychainHelper.loadAzureRegion()
+        cloudSTT.start(
+            engine: engine,
+            apiKey: apiKey,
+            region: region,
+            language: settings.speechLanguage,
+            onTranscript: { [weak self] transcript, _ in
+                Task { @MainActor [weak self] in
+                    self?.onTranscript?(transcript)
+                }
+            },
+            onStatusChange: { [weak self] status in
+                Task { @MainActor [weak self] in
+                    self?.onStatusChange?(status)
+                }
+            },
+            onError: { [weak self] message in
+                Task { @MainActor [weak self] in
+                    self?.stop(keepSessionForPiP: false)
+                    self?.onError?(message)
+                }
+            },
+            onConnectionLost: { [weak self] reason in
+                Task { @MainActor [weak self] in
+                    self?.fallbackFromCloudSTTToAppleSTT(
+                        engine: engine,
+                        reason: reason,
+                        settings: settings,
+                        hints: fallbackHints,
+                        expectedGeneration: expectedGeneration
+                    )
+                }
+            }
+        )
+
+        do {
+            try audioManager.startEngine(
+                sensitivityProfile: settings.classroomModeEnabled ? settings.classroomSensitivity : .closeRange,
+                hardwareNoiseSuppression: settings.enableHardwareNoiseSuppression,
+                onBuffer: { [weak self] buffer, format in
+                    self?.cloudSTT.sendAudioBuffer(buffer, inputFormat: format)
+                },
+                onAudioLevel: { [weak self] level in
+                    DispatchQueue.main.async { self?.onAudioLevel?(level) }
+                },
+                onInterruptionBegan: { [weak self] in
+                    Task { @MainActor [weak self] in
+                        self?.onStatusChange?("Ses kesintisi — bekleniyor...")
+                    }
+                },
+                onInterruptionEnded: { [weak self] in
+                    Task { @MainActor [weak self] in
+                        self?.onStatusChange?("Kesinti bitti — \(engine.shortDisplayName) akışı devam ediyor")
+                    }
+                }
+            )
+            isListening = true
+            onListeningStateChanged?(true)
+        } catch {
+            cloudSTT.stop()
+            onError?(error.localizedDescription)
+        }
+    }
+
     private func fallbackFromDeepgramToAppleSTT(
         reason: String,
         settings: AppSettings,
@@ -412,6 +525,37 @@ final class SpeechPipelineCoordinator {
             guard self.isListening else { return }
             self.onSessionRotated?()
             self.onStatusChange?("Deepgram bağlantısı koptu — Apple Speech ile devam ediliyor")
+        }
+    }
+
+    private func fallbackFromCloudSTTToAppleSTT(
+        engine: STTEngineMode,
+        reason: String,
+        settings: AppSettings,
+        hints: [String],
+        expectedGeneration: UInt64
+    ) {
+        guard isListening, startGeneration == expectedGeneration, fallbackTask == nil else { return }
+        onStatusChange?("\(engine.shortDisplayName) bağlantısı koptu — Apple Speech'e geçiliyor...")
+        cloudSTT.stop()
+        audioManager.stopEngine(deactivateSession: false)
+
+        fallbackTask = Task { [weak self] in
+            defer { self?.fallbackTask = nil }
+            guard let self else { return }
+
+            let speechGranted = await self.appleSTT.requestAuthorization()
+            guard !Task.isCancelled, self.startGeneration == expectedGeneration, self.isListening else { return }
+            guard speechGranted else {
+                self.stop(keepSessionForPiP: false)
+                self.onError?("\(reason) Apple Speech izni verilmediği için yedek motora geçilemedi.")
+                return
+            }
+
+            self.startWithClassicAppleSTT(settings: settings, hints: hints)
+            guard self.isListening else { return }
+            self.onSessionRotated?()
+            self.onStatusChange?("\(engine.shortDisplayName) bağlantısı koptu — Apple Speech ile devam ediliyor")
         }
     }
 }

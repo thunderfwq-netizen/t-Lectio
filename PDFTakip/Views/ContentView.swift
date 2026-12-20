@@ -406,7 +406,7 @@ struct ContentView: View {
             Image(systemName: "brain.head.profile")
                 .font(.body.weight(.medium))
         }
-        .accessibilityLabel("t'Learning Intelligence")
+        .accessibilityLabel("t'Lectio Intelligence")
         .accessibilityIdentifier("learningButton")
     }
 

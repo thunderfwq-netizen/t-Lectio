@@ -25,6 +25,12 @@ struct StealthDiagnosticsHUD: View {
         case .deepgramCloud: return "DG-EU"
         case .appleAnalyzer: return "AP-26"
         case .appleSpeech: return "AP-STT"
+        case .speechmatics: return "SM-RT"
+        case .assemblyAI: return "AAI-3"
+        case .googleCloudSTT: return "GCP-ST"
+        case .gladia: return "GLD-EU"
+        case .azureSpeech: return "AZ-STT"
+        case .elevenLabsScribe: return "EL-SCR"
         }
     }
 

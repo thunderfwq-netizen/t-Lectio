@@ -5,10 +5,14 @@
 <br/>
 <br/>
 
+**🇹🇷 Türkçe** &nbsp;·&nbsp; **[🇬🇧 English](README.en.md)** &nbsp;·&nbsp; **[🇪🇸 Español](README.es.md)**
+
+<br/>
+
 [![iOS](https://img.shields.io/badge/iOS-18.0%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](https://developer.apple.com/ios/)
 [![Swift](https://img.shields.io/badge/Swift-5.9-F05138?style=for-the-badge&logo=swift&logoColor=white)](https://swift.org)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20CALayer-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
-[![Speech](https://img.shields.io/badge/STT-Apple%20%2B%20Deepgram-0EA5E9?style=for-the-badge)](https://deepgram.com)
+[![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20Bulut%20Motoru-0EA5E9?style=for-the-badge)](#karsilastirma)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
 [![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
 
@@ -26,16 +30,17 @@
 ---
 
 > [!TIP]
-> **Sıfır kurulumla çevrimdışı başla:** `t'Lectio`, Apple Cihaz İçi Ses Tanıma ve yerleşik iOS sözlüğü sayesinde hiçbir API anahtarı olmadan doğrudan çalışır. Bulut hassasiyeti veya yapay zekâ kelime açıklaması istediğinde Deepgram ve Gemini anahtarlarını uygulama içinden güvenle ekleyebilirsin.
+> **Sıfır kurulumla çevrimdışı başla:** `t'Lectio`, Apple Cihaz İçi Ses Tanıma ve yerleşik iOS sözlüğü sayesinde hiçbir API anahtarı olmadan doğrudan çalışır. Bulut hassasiyeti veya yapay zekâ kelime açıklaması istediğinde seçtiğin motorun anahtarını uygulama içinden tek dokunuşla güvenle ekleyebilirsin.
 
 ## 🎯 Neden t'Lectio?
 
-Derslerde, seminerlerde veya uzun PDF okumalarında konuşmacıyı yakalamak, gözünü metinden ayırdığında kaldığın satırı tekrar bulmak ve sıran geldiğinde kaçırmamak için tasarlandı:
+Derslerde, 900+ kişilik amfilerde, seminerlerde veya uzun PDF okumalarında konuşmacıyı yakalamak, gözünü metinden ayırdığında kaldığın satırı tekrar bulmak ve sıran geldiğinde kaçırmamak için tasarlandı:
 
 - **Milisaniye düzeyinde görsel takip:** `PDFKit` üzerinde sıfır annotation yüküyle çalışan özel `CALayer` vurgu katmanı ve 3 saniyelik manuel kaydırma koruması.
 - **Metin dışı konuşmaya dayanıklı:** Konuşmacı PDF dışına çıkıp açıklama yaptığında takibi bozmaz, bekler ve metne döndüğünde otomatik kilitlenir.
+- **Büyük Amfi Modu (900+ Kişi):** Tek anahtarla açılıp kapanabilen özel mod; uzak ses, yankı bastırma, geniş fonetik kurtarma ve 4 darbeli güçlü tetik uyarısını devreye alır, kapatınca kişisel ayarlarını geri yükler.
 - **Taranmış PDF'lerde bile tam destek:** Metin katmanı olmayan belgeleri termal ve pil durumuna duyarlı **Vision OCR** motoruyla anında aranabilir hale getirir.
-- **Başka uygulamadayken bile seninle:** Arka planda yüzen **Küçük Kart** ile akışı gör, adın veya tetik kelimen duyulduğunda titreşim ve bildirimle tek dokunuşta metne dön.
+- **Başka uygulamadayken bile seninle:** Arka planda yüzen **Küçük Kart (PiP)** ile akışı gör, adın veya tetik kelimen duyulduğunda titreşim ve bildirimle tek dokunuşta metne dön.
 
 ---
 
@@ -49,14 +54,14 @@ Derslerde, seminerlerde veya uzun PDF okumalarında konuşmacıyı yakalamak, g�
       Konuşulan kelimeyi PDF sayfasında anlık vurgular, sayfayı akıcı şekilde aşağı kaydırır ve satır/bölge yakınlaştırmasıyla göz yorgunluğunu azaltır.
     </td>
     <td width="50%" valign="top">
-      <h3>🎙️ Çift Ses Motoru &amp; Sınıf Modu</h3>
-      <b>Apple Speech / SpeechAnalyzer</b> (cihaz içi) ile <b>Deepgram WebSocket</b> arasında anında geçiş; arka sıralar için uzak ses kazancı ve donanımsal gürültü bastırma.
+      <h3>🎙️ 9 Ses Motoru &amp; Harcama Limiti</h3>
+      <b>Apple (Cihaz İçi)</b> ile <b>Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure ve ElevenLabs</b> arasında geçiş; seçili motora özel anahtar ekranı ve canlı kota/harcama takibi.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎚️ Özelleştirilebilir Tolerans</h3>
-      Harf karışıklığı, fonetik telaffuz desteği, kelime atlama koruması, <b>Eşleşme Eşiği</b> ve <b>PDF Dışı Konuşma Gecikmesi</b> kontrolleriyle her konuşmacıya uyum sağlar.
+      <h3>🏛️ Büyük Amfi Modu (900+ Kişi)</h3>
+      Diğer ayarlarından bağımsız özel mod: yüksek tavanlı, yankılı salonlar için uzak ses profili, 10 saniyelik tetik tamponu ve kapatınca eski ayarlara otomatik dönüş.
     </td>
     <td width="50%" valign="top">
       <h3>🔔 Akıllı Sıra Uyarısı</h3>
@@ -65,21 +70,21 @@ Derslerde, seminerlerde veya uzun PDF okumalarında konuşmacıyı yakalamak, g�
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🪟 Arka Plan Küçük Kart (PiP)</h3>
-      Başka uygulamalarda gezinirken ekranda yüzen şık takip kartı; tema ve düzen seçenekleriyle dikkati dağıtmadan akışı korur.
+      <h3>🎚️ Özelleştirilebilir Tolerans</h3>
+      Harf karışıklığı, fonetik telaffuz desteği, kelime atlama koruması, <b>Eşleşme Eşiği</b> ve <b>PDF Dışı Konuşma Gecikmesi</b> çubuklarıyla her konuşmacıya uyum sağlar.
     </td>
     <td width="50%" valign="top">
       <h3>✨ Yapay Zekâ Kelime Anlamı</h3>
-      Dokunulan kelimenin cümle bağlamına göre anlamını, kullanımını ve eş anlamlılarını soft-endüstriyel kartta sunar; tek dokunuşla <b>Kelime Defteri</b>ne kaydeder.
+      Dokunulan kelimenin cümle bağlamına göre anlamını, kullanımını ve eş anlamlılarını kartta sunar; tek dokunuşla <b>Kelime Defteri</b>ne kaydeder.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>📖 Odak Modu &amp; Tema Kartları</h3>
-      Dikkat dağıtmayan tipografi odaklı okuma akışı, görsel önizlemeli <b>Açık / Sepya / Koyu</b> okuma ve kütüphane temaları ile yerleşik <b>Ayarlar Rehberi</b>.
+      <h3>📖 Odak Modu &amp; Tema Stüdyosu</h3>
+      Dikkat dağıtmayan tipografi odaklı okuma akışı, görsel önizlemeli <b>Açık / Sepya / Koyu</b> okuma ve kütüphane temaları ile yerleşik <b>Kullanım Rehberi</b>.
     </td>
     <td width="50%" valign="top">
-      <h3>📊 Öğrenme Zekâsı &amp; Yedekleme</h3>
+      <h3>📊 t'Lectio Intelligence &amp; Yedekleme</h3>
       Okuma hızı (WPM), oturum güven oranı, atlanan kelimeler, kalıcı okuma geçmişi ve tüm veriler için tek dosyalık <b>JSON yedekleme / geri yükleme</b>.
     </td>
   </tr>
@@ -92,10 +97,10 @@ Derslerde, seminerlerde veya uzun PDF okumalarında konuşmacıyı yakalamak, g�
 
 ```mermaid
 flowchart LR
-    A["🎙️ Mikrofon / Sınıf Sesi"] --> B["ClassroomAudioProcessor<br/>Kazanç & Gürültü Bastırma"]
+    A["🎙️ Mikrofon / Sınıf & Amfi Sesi"] --> B["ClassroomAudioProcessor<br/>Kazanç & Gürültü Bastırma"]
     B --> C["SpeechPipelineCoordinator"]
     C --> D1["Apple Speech / Analyzer<br/>Cihaz İçi"]
-    C --> D2["Deepgram WebSocket<br/>Bulut Akışı"]
+    C --> D2["Deepgram & 6 Bulut STT<br/>Canlı Akış + Kota Takibi"]
     D1 --> E["TextNormalizer &<br/>WordMatcherEngine"]
     D2 --> E
     E --> F["📄 PDFKit CALayer Overlay<br/>Otomatik Kaydırma & Zoom"]
@@ -116,32 +121,18 @@ flowchart LR
 ---
 
 <a id="karsilastirma"></a>
-## ⚙️ Motor ve Tolerans Karşılaştırması
+## ⚙️ Ses Motorları ve Tolerans Profilleri
 
-<table>
-  <thead>
-    <tr>
-      <th>Ses Motoru</th>
-      <th>Çalışma Biçimi</th>
-      <th>İnternet Gereksinimi</th>
-      <th>Önerilen Senaryo</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><b>Apple Cihaz İçi</b></td>
-      <td>Tamamen iPhone üzerinde</td>
-      <td>Gerekmez</td>
-      <td>Çevrimdışı dersler, sıfır API kurulumu, maksimum gizlilik</td>
-    </tr>
-    <tr>
-      <td><b>Deepgram WebSocket</b></td>
-      <td>Gerçek zamanlı bulut akışı</td>
-      <td>Gerekli</td>
-      <td>Gürültülü amfiler, hızlı konuşmacılar, en yüksek doğruluk</td>
-    </tr>
-  </tbody>
-</table>
+| Ses Motoru | Çalışma Biçimi | Ücretsiz Kota / Kredi | Öne Çıkan Avantaj |
+| :--- | :--- | :--- | :--- |
+| **Apple Yeni Nesil / Klasik** | Cihaz içi (Çevrimdışı) | Sınırsız ücretsiz | Sıfır API kurulumu, maksimum gizlilik |
+| **Deepgram Nova-3 (Pro)** | Gerçek zamanlı WebSocket | $200 tek seferlik kredi (~690 saat) | Çok düşük gecikme, anahtar kelime (keyterm) desteği |
+| **Speechmatics (Linden/Melia)** | Gerçek zamanlı WebSocket (AB) | $100 tek seferlik kredi (~330–500 saat) | Güçlü aksan ve gürültülü ortam doğruluğu |
+| **AssemblyAI (3.7 Realtime)** | Gerçek zamanlı WebSocket | $50 tek seferlik kredi (~166 saat) | Kredi kartı istemeden hızlı kurulum |
+| **Google Cloud STT** | Canlı ses akışı | Aylık 60 dk + yeni hesap $300 (~312 saat) | Geniş dil ve Google Cloud entegrasyonu |
+| **Gladia (AB Sunucu)** | Canlı V2 WebSocket (AB) | €50 ücretsiz kredi (~73–130 saat) | Avrupa sunucusu ve akıcı çoklu dil desteği |
+| **Azure AI Speech** | Canlı ses akışı (Bölge seçmeli) | Aylık 5 saat ücretsiz (F0 planı) | Her ay yenilenen ücretsiz kota |
+| **ElevenLabs Scribe** | Gerçek zamanlı WebSocket | Aylık 10.000 kredi (~25–30 dk/ay) | Uygulama içinden tek dokunuşla canlı kredi sorgulama |
 
 <details>
 <summary><b>🎚️ Telaffuz ve Tolerans Profillerini Görüntüle</b></summary>
@@ -165,7 +156,7 @@ flowchart LR
 ![PDFKit](https://img.shields.io/badge/PDFKit-1C1C1E?style=flat-square&logo=apple&logoColor=white)
 ![AVFoundation](https://img.shields.io/badge/AVFoundation-2563EB?style=flat-square&logo=apple&logoColor=white)
 ![Vision OCR](https://img.shields.io/badge/Vision_OCR-0F766E?style=flat-square&logo=apple&logoColor=white)
-![Deepgram](https://img.shields.io/badge/Deepgram_WS-13EF93?style=flat-square&logoColor=black)
+![Cloud STT](https://img.shields.io/badge/7_Cloud_STT-13EF93?style=flat-square&logoColor=black)
 ![Gemini](https://img.shields.io/badge/Gemini_API-4285F4?style=flat-square&logo=google&logoColor=white)
 ![Keychain](https://img.shields.io/badge/iOS_Keychain-10B981?style=flat-square&logo=apple&logoColor=white)
 ![XcodeGen](https://img.shields.io/badge/XcodeGen-6366F1?style=flat-square)
@@ -188,8 +179,8 @@ PDFTakip/
 ├── project.yml                      # XcodeGen hedef ve derleme yapılandırması
 ├── PDFTakip/
 │   ├── App/                         # Uygulama giriş noktası (PDFTakipApp)
-│   ├── Audio/                       # Sınıf sesi işleme, Apple STT, Deepgram WS, PiP
-│   ├── Core/                        # Eşleştirici, normalizasyon, OCR, PDF çıkarıcı, AI, Keychain
+│   ├── Audio/                       # Sınıf sesi işleme, Apple STT, Deepgram & 6 Bulut STT, PiP
+│   ├── Core/                        # Eşleştirici, normalizasyon, OCR, PDF çıkarıcı, AI, Keychain, Kota takibi
 │   ├── Models/                      # AppSettings, WordToken, kütüphane ve oturum modelleri
 │   ├── ViewModels/                  # ReaderViewModel ve modüler uzantıları
 │   ├── Views/                       # Okuyucu, Odak Modu, Kütüphane, Kelime Defteri, Ayarlar
@@ -225,12 +216,13 @@ xcodegen generate
 open PDFTakip.xcodeproj
 ```
 
-### İsteğe Bağlı Bulut Anahtarları
+### İsteğe Bağlı Bulut Anahtarları ve Harcama Limiti
 
-Uygulama içinden **Ayarlar → Gelişmiş Ayarlar** ekranına giderek anahtarlarını ekleyebilirsin:
+Uygulama içinden **Ayarlar → Bağlantılar, Anahtarlar ve Demo** ekranına giderek:
 
-- **Deepgram API Anahtarı** — Bulut tabanlı gerçek zamanlı konuşma tanıma için
-- **Gemini API Anahtarı** — Bağlama göre kelime anlamı açıklaması ve akıllı sıra uyarısı desteği için
+- Seçili ses motorunun resmi anahtar sayfasını tek dokunuşla açabilir, **Yapıştır** düğmesiyle anahtarını doğrudan **iOS Keychain**'e kaydedebilirsin (ekranda yalnızca o an seçili motorun alanı görünür).
+- Seçili bulut motoru için canlı kullanım süresini, tahmini `$` maliyetini, ücretsiz kota çubuğunu ve özel harcama uyarı limitini takip edebilir; ElevenLabs için canlı kredi sorgusu yapabilirsin.
+- İsteğe bağlı **Gemini API Anahtarı** ile bağlama göre kelime açıklaması ve akıllı sıra uyarısını açabilirsin.
 
 > [!IMPORTANT]
 > API anahtarları hiçbir zaman kaynak koda veya `Info.plist` dosyasına yazılmaz; yalnızca cihazın şifreli **iOS Keychain** kasasında saklanır.
@@ -259,7 +251,10 @@ Uygulama içinden **Ayarlar → Gelişmiş Ayarlar** ekranına giderek anahtarla
 </details>
 
 ```bash
-xcodebuild test   -project PDFTakip.xcodeproj   -scheme PDFTakip   -destination 'platform=iOS Simulator,name=iPhone 16'
+xcodebuild test \
+  -project PDFTakip.xcodeproj \
+  -scheme PDFTakip \
+  -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
 Kod stili `.swiftformat` ve `.swiftlint.yml` kurallarıyla korunur; güvenlik denetimleri `codeql.yml` üzerinden otomatik yürütülür.

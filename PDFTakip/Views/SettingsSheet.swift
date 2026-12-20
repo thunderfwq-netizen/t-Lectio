@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
 
-/// Apple iOS Ayarlar estetiğinde, kademeli gösterim (Progressive Disclosure) ilkeli ayarlar ekranı.
+/// Kategorize edilmiş, sade ve görsel önizlemeli iOS Ayarlar ekranı.
 struct SettingsSheet: View {
     @Environment(ReaderViewModel.self) private var viewModel
     @Environment(\.dismiss) private var dismiss
@@ -11,8 +11,6 @@ struct SettingsSheet: View {
     var isEmbedded: Bool = false
 
     @State private var draftSettings: AppSettings = AppSettings()
-    @State private var newTriggerKeywordInput: String = ""
-    @State private var isNotificationDenied: Bool = false
     @State private var secretTapCount: Int = 0
     @State private var lastSecretTapTime: Date = .distantPast
 
@@ -34,22 +32,149 @@ struct SettingsSheet: View {
 
     private var settingsForm: some View {
         Form {
-            audioLanguageSection
-            pdfReadingSection
-            turnAlertSection
-            appearanceSection
-            advancedLinksSection
+            Section {
+                NavigationLink {
+                    AppearanceAndThemeSettingsSubpage(draftSettings: $draftSettings)
+                } label: {
+                    SettingsNavRow(
+                        title: "Görünüm, Tema ve Özelleştirme",
+                        subtitle: appearanceSummarySubtitle,
+                        systemImage: "paintpalette.fill",
+                        color: .purple
+                    )
+                }
+
+                NavigationLink {
+                    AudioAndAccessibilitySettingsSubpage(draftSettings: $draftSettings)
+                        .environment(viewModel)
+                } label: {
+                    SettingsNavRow(
+                        title: "Ses, Dil ve Erişilebilirlik",
+                        subtitle: audioAccessibilitySummarySubtitle,
+                        systemImage: "waveform.and.magnifyingglass",
+                        color: .blue
+                    )
+                }
+
+                NavigationLink {
+                    PDFReadingSettingsSubpage(draftSettings: $draftSettings)
+                } label: {
+                    SettingsNavRow(
+                        title: "Okuma Akışı ve Sayfa Takibi",
+                        subtitle: readingFlowSummarySubtitle,
+                        systemImage: "arrow.up.and.down.text.horizontal",
+                        color: .teal
+                    )
+                }
+
+                NavigationLink {
+                    TurnAlertSettingsSubpage(draftSettings: $draftSettings)
+                        .environment(viewModel)
+                } label: {
+                    SettingsNavRow(
+                        title: "Sıra ve İsim Uyarısı",
+                        subtitle: turnAlertSummarySubtitle,
+                        systemImage: "bell.badge.fill",
+                        color: .orange
+                    )
+                }
+            } header: {
+                Text("Okuma ve Kişiselleştirme")
+            }
+
+            Section {
+                Toggle(isOn: Binding(
+                    get: { viewModel.isAmphitheaterModeEnabled },
+                    set: { enabled in
+                        viewModel.setAmphitheaterMode(enabled)
+                        draftSettings = viewModel.settings
+                    }
+                )) {
+                    SettingsNavRow(
+                        title: "Büyük Amfi Modu (900+ Kişi)",
+                        subtitle: viewModel.isAmphitheaterModeEnabled
+                            ? "Özel mod aktif · Kapatınca önceki ayarların geri gelir"
+                            : "Yankılı ve kalabalık salonlar için özel profil",
+                        systemImage: "building.columns.fill",
+                        color: .indigo
+                    )
+                }
+                .tint(.indigo)
+            } header: {
+                Text("Özel Mod")
+            }
+
+            Section {
+                NavigationLink {
+                    BackupSettingsSubpage(draftSettings: $draftSettings)
+                        .environment(viewModel)
+                } label: {
+                    SettingsNavRow(
+                        title: "Veri ve Yedekleme",
+                        subtitle: "Verileri dışa ve içe aktar",
+                        systemImage: "externaldrive.badge.icloud",
+                        color: .green
+                    )
+                }
+
+                NavigationLink {
+                    APIsAndDemoSettingsSubpage(draftSettings: $draftSettings)
+                        .environment(viewModel)
+                } label: {
+                    SettingsNavRow(
+                        title: "Bağlantılar, Anahtarlar ve Demo",
+                        subtitle: apiSummarySubtitle,
+                        systemImage: "key.fill",
+                        color: .indigo
+                    )
+                }
+
+                NavigationLink {
+                    SettingsGuideSubpage()
+                } label: {
+                    SettingsNavRow(
+                        title: "Kullanım ve Ayarlar Rehberi",
+                        subtitle: "Tüm ayarların sade açıklaması",
+                        systemImage: "book.pages.fill",
+                        color: .mint
+                    )
+                }
+            } header: {
+                Text("Yönetim ve Yardım")
+            } footer: {
+                HStack {
+                    Spacer()
+                    Text("t'Lectio 1.0")
+                        .accessibilityIdentifier("stealthHUDTrigger")
+                        .font(.caption2)
+                        .foregroundStyle(Color.secondary.opacity(0.45))
+                        .padding(.top, 10)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            let now = Date()
+                            if now.timeIntervalSince(lastSecretTapTime) > 2.5 {
+                                secretTapCount = 1
+                            } else {
+                                secretTapCount += 1
+                            }
+                            lastSecretTapTime = now
+                            if secretTapCount >= 5 {
+                                secretTapCount = 0
+                                draftSettings.showHiddenDiagnosticsHUD.toggle()
+                                if draftSettings.hapticsEnabled {
+                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                }
+                            }
+                        }
+                    Spacer()
+                }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("Ayarlar")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             draftSettings = viewModel.settings
-            UNUserNotificationCenter.current().getNotificationSettings { notifSettings in
-                DispatchQueue.main.async {
-                    isNotificationDenied = (notifSettings.authorizationStatus == .denied)
-                }
-            }
         }
         .onChange(of: draftSettings) { _, updated in
             if updated != viewModel.settings {
@@ -61,14 +186,259 @@ struct SettingsSheet: View {
                 draftSettings = updated
             }
         }
-        .animation(.easeInOut(duration: 0.22), value: draftSettings.sttEngine)
-        .animation(.easeInOut(duration: 0.22), value: draftSettings.classroomModeEnabled)
-        .animation(.easeInOut(duration: 0.22), value: draftSettings.autoScrollPDF)
-        .animation(.easeInOut(duration: 0.22), value: draftSettings.parsedTriggerKeywords.isEmpty)
     }
 
-    @ViewBuilder
-    private var audioLanguageSection: some View {
+    private var appearanceSummarySubtitle: String {
+        "Okuma: \(draftSettings.theme.rawValue) • Kütüphane: \(draftSettings.libraryTheme.rawValue)"
+    }
+
+    private var audioAccessibilitySummarySubtitle: String {
+        let engine = draftSettings.sttEngine.shortDisplayName
+        let tol: String
+        switch draftSettings.speechTolerance {
+        case .standard: tol = "Standart"
+        case .articulatory: tol = "Uyarlanabilir"
+        case .maximum: tol = "Maksimum Destek"
+        }
+        return "\(engine) • \(draftSettings.speechLanguage.displayName) • \(tol)"
+    }
+
+    private var readingFlowSummarySubtitle: String {
+        if draftSettings.autoScrollPDF {
+            return "Otomatik Kaydırma • \(draftSettings.autoScrollBehavior.rawValue)"
+        }
+        return "Manuel Kaydırma"
+    }
+
+    private var turnAlertSummarySubtitle: String {
+        let count = draftSettings.parsedTriggerKeywords.count
+        return count == 0 ? "Tetik kelime eklenmedi" : "\(count) tetik kelime aktif"
+    }
+
+    private var apiSummarySubtitle: String {
+        var active: [String] = []
+        if draftSettings.sttEngine.isCloudProvider {
+            if viewModel.hasAPIKey(for: draftSettings.sttEngine) {
+                active.append("\(draftSettings.sttEngine.shortDisplayName) kayıtlı")
+            } else {
+                active.append("\(draftSettings.sttEngine.shortDisplayName) anahtarı eksik")
+            }
+        }
+        if viewModel.hasGeminiKey { active.append("Gemini kayıtlı") }
+        return active.isEmpty ? "Anahtar ekle veya demoyu dene" : active.joined(separator: " • ")
+    }
+}
+
+// MARK: - Kategori 1: Görünüm, Tema ve Özelleştirme
+private struct AppearanceAndThemeSettingsSubpage: View {
+    @Binding var draftSettings: AppSettings
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        SettingsRowLabel("Okuma Teması", systemImage: "doc.richtext.fill", color: .purple)
+                        Spacer()
+                        Text(draftSettings.theme.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                    }
+
+                    HStack(spacing: 10) {
+                        ForEach([ReaderTheme.light, .sepia, .dark], id: \.self) { theme in
+                            ReaderThemePreviewCard(
+                                theme: theme,
+                                highlightColor: draftSettings.highlightColor.swiftUIColor,
+                                isSelected: draftSettings.theme == theme
+                            ) {
+                                withAnimation(.spring(response: 0.26, dampingFraction: 0.8)) {
+                                    draftSettings.theme = theme
+                                }
+                                if draftSettings.hapticsEnabled {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        SettingsRowLabel("Kütüphane Teması", systemImage: "books.vertical.fill", color: .brown)
+                        Spacer()
+                        Text(draftSettings.libraryTheme.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                    }
+
+                    HStack(spacing: 10) {
+                        ForEach([LibraryThemeMode.light, .sepia, .dark], id: \.self) { mode in
+                            LibraryThemePreviewCard(
+                                mode: mode,
+                                isSelected: draftSettings.libraryTheme == mode
+                            ) {
+                                withAnimation(.spring(response: 0.26, dampingFraction: 0.8)) {
+                                    draftSettings.libraryTheme = mode
+                                }
+                                if draftSettings.hapticsEnabled {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+            } header: {
+                Text("Tema Stüdyosu")
+            } footer: {
+                Text("Okuma ekranı ile kütüphane görünümünü birbirinden bağımsız olarak Açık, Sepya veya Koyu seçebilirsin.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        SettingsRowLabel("Vurgu Rengi", systemImage: "highlighter", color: draftSettings.highlightColor.swiftUIColor)
+                        Spacer()
+                        Text(draftSettings.highlightColor.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    HStack(spacing: 12) {
+                        ForEach(HighlightColorOption.allCases) { option in
+                            let selected = (draftSettings.highlightColor == option)
+                            Button {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
+                                    draftSettings.highlightColor = option
+                                }
+                                if draftSettings.hapticsEnabled {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                }
+                            } label: {
+                                ZStack {
+                                    Circle()
+                                        .fill(option.swiftUIColor)
+                                        .frame(width: 30, height: 30)
+                                        .shadow(color: option.swiftUIColor.opacity(selected ? 0.45 : 0.15), radius: selected ? 5 : 2, y: 1)
+
+                                    if selected {
+                                        Circle()
+                                            .strokeBorder(Color.primary, lineWidth: 2)
+                                            .frame(width: 38, height: 38)
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 12, weight: .bold))
+                                            .foregroundStyle(.black.opacity(0.8))
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(option.rawValue) vurgu rengi")
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+
+                Toggle(isOn: $draftSettings.keepScreenAwake) {
+                    SettingsRowLabel("Ekranı Açık Tut", systemImage: "sun.max.fill", color: .orange)
+                }
+
+                Toggle(isOn: $draftSettings.hapticsEnabled) {
+                    SettingsRowLabel("Dokunsal Geri Bildirim", systemImage: "iphone.radiowaves.left.and.right", color: .pink)
+                }
+            } header: {
+                Text("Vurgu ve Deneyim")
+            }
+
+            Section {
+                NavigationLink {
+                    FocusTypographySettingsSubpage(draftSettings: $draftSettings)
+                } label: {
+                    SettingsNavRow(
+                        title: "Odak Modu ve Tipografi",
+                        subtitle: "\(draftSettings.focusFontDesign.rawValue) • \(Int(draftSettings.focusFontSize)) pt",
+                        systemImage: "textformat.size",
+                        color: .indigo
+                    )
+                }
+
+                NavigationLink {
+                    PiPAppearanceSettingsSubpage(draftSettings: $draftSettings)
+                } label: {
+                    SettingsNavRow(
+                        title: "Küçük Kart",
+                        subtitle: "\(draftSettings.pipTheme.rawValue) • \(draftSettings.pipLayoutMode.rawValue)",
+                        systemImage: "pip.fill",
+                        color: .blue
+                    )
+                }
+            } header: {
+                Text("Ekran Özelleştirmeleri")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Görünüm ve Tema")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Kategori 2: Ses, Dil ve Erişilebilirlik
+private struct AudioAndAccessibilitySettingsSubpage: View {
+    @Environment(ReaderViewModel.self) private var viewModel
+    @Binding var draftSettings: AppSettings
+
+    private var amphitheaterModeBinding: Binding<Bool> {
+        Binding(
+            get: { viewModel.isAmphitheaterModeEnabled },
+            set: { enabled in
+                viewModel.setAmphitheaterMode(enabled)
+                draftSettings = viewModel.settings
+            }
+        )
+    }
+
+    private var toleranceProfileFooterText: String {
+        switch draftSettings.speechTolerance {
+        case .standard:
+            return "Standart mod hız ve doğruluk için dengelenmiştir: ağır telaffuz modülleri kapalı, tek kelime atlama koruması açıktır."
+        case .articulatory:
+            return "Uyarlanabilir modda tüm telaffuz modüllerini ve hassasiyet çubuklarını Özelleştirilebilir Tolerans ekranından tek tek ayarlayabilirsin."
+        case .maximum:
+            return "Yüksek Tolerans modunda tüm koruma modülleri tam güçte otomatik olarak aktiftir."
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: amphitheaterModeBinding) {
+                    SettingsNavRow(
+                        title: "Büyük Amfi Modu (900+ Kişi)",
+                        subtitle: viewModel.isAmphitheaterModeEnabled
+                            ? "Aktif · Kapatınca önceki ayarların geri yüklenir"
+                            : "Uzak ses, yankı bastırma ve güçlü tetik uyarısı",
+                        systemImage: "building.columns.fill",
+                        color: .indigo
+                    )
+                }
+                .tint(.indigo)
+            } header: {
+                Text("Özel Mod")
+            } footer: {
+                Text("Diğer ayarlarından bağımsız özel bir mod olarak açılıp kapatılabilir. Açıldığında amfi için en yüksek uzak ses, yankı koruması ve 4 darbeli tetik uyarısını devreye alır; kapattığında önceki kişisel ayarlarını otomatik geri yükler.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Section {
                 Picker(selection: $draftSettings.sttEngine) {
                     ForEach(STTEngineMode.allCases) { mode in
@@ -92,19 +462,30 @@ struct SettingsSheet: View {
                     }
                 }
 
-                if draftSettings.sttEngine == .deepgramCloud {
-                    Picker(selection: $draftSettings.deepgramModel) {
-                        ForEach(DeepgramModelOption.allCases) { model in
-                            Text(model.displayName).tag(model)
+                if draftSettings.sttEngine.isCloudProvider {
+                    Label(draftSettings.sttEngine.freeTierBadge, systemImage: "gift.fill")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if draftSettings.sttEngine == .deepgramCloud {
+                        Picker(selection: $draftSettings.deepgramModel) {
+                            ForEach(DeepgramModelOption.allCases) { model in
+                                Text(model.displayName).tag(model)
+                            }
+                        } label: {
+                            SettingsRowLabel("Deepgram Modeli", systemImage: "cloud.fill", color: .cyan)
                         }
-                    } label: {
-                        SettingsRowLabel("Deepgram Modeli", systemImage: "cloud.fill", color: .cyan)
                     }
 
-                    if !viewModel.hasDeepgramKey {
-                        Label("Deepgram API anahtarı eksik — Gelişmiş Ayarlar'dan ekleyin.", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
+                    if !viewModel.hasAPIKey(for: draftSettings.sttEngine) {
+                        NavigationLink {
+                            APIsAndDemoSettingsSubpage(draftSettings: $draftSettings)
+                        } label: {
+                            Label("\(draftSettings.sttEngine.shortDisplayName) anahtarı eksik — dokunup kolayca ekle", systemImage: "key.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.orange)
+                        }
                     }
                 }
 
@@ -122,30 +503,96 @@ struct SettingsSheet: View {
                     }
                 }
             } header: {
-                Text("Ses ve Dil")
+                Text("Ses Motoru ve Dil")
             } footer: {
                 Text("Uzun derslerde kesintisiz takip için Cihaz İçi Tanıma veya Deepgram önerilir. Sınıf modu uzak sesleri otomatik güçlendirir.")
                     .fixedSize(horizontal: false, vertical: true)
             }
-    }
 
-    @ViewBuilder
-    private var pdfReadingSection: some View {
             Section {
-                Picker(selection: $draftSettings.highlightColor) {
-                    ForEach(HighlightColorOption.allCases) { option in
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(option.swiftUIColor)
-                                .frame(width: 12, height: 12)
-                            Text(option.rawValue)
-                        }
-                        .tag(option)
+                Picker(selection: $draftSettings.speechTolerance) {
+                    ForEach(SpeechToleranceProfile.allCases) { profile in
+                        Text(profile.displayName).tag(profile)
                     }
                 } label: {
-                    SettingsRowLabel("Vurgu Rengi", systemImage: "highlighter", color: draftSettings.highlightColor.swiftUIColor)
+                    SettingsRowLabel("Telaffuz Profili", systemImage: "accessibility", color: .purple)
                 }
 
+                if draftSettings.speechTolerance == .articulatory {
+                    NavigationLink {
+                        CustomToleranceSettingsSubpage(tuning: $draftSettings.customTolerance)
+                    } label: {
+                        HStack {
+                            SettingsRowLabel("Özelleştirilebilir Tolerans", systemImage: "slider.horizontal.3", color: .purple)
+                            Spacer()
+                            Text("\(draftSettings.customTolerance.activeModuleCount)/3 aktif")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                Toggle(isOn: $draftSettings.enableHardwareNoiseSuppression) {
+                    SettingsRowLabel("Donanımsal Gürültü Bastırma", systemImage: "ear.and.waveform", color: .teal)
+                }
+
+                Toggle(isOn: $draftSettings.wideResyncEnabled) {
+                    SettingsRowLabel("Otomatik Yeniden Kilitlen", systemImage: "scope", color: .indigo)
+                }
+
+                Stepper(value: $draftSettings.lookaheadWindowSize, in: 6...14) {
+                    HStack {
+                        Text("İleri Bakış Penceresi")
+                        Spacer()
+                        Text("\(draftSettings.lookaheadWindowSize) kelime")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Button {
+                    viewModel.testSelectedSTTEngine()
+                } label: {
+                    HStack {
+                        SettingsRowLabel("Ses Motorunu Test Et", systemImage: "mic.badge.plus", color: .green)
+                            .foregroundStyle(.primary)
+                        if viewModel.isTestingSTT {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(viewModel.isTestingSTT)
+
+                if let testResult = viewModel.sttTestResult {
+                    Text(testResult)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } header: {
+                Text("Erişilebilirlik ve Eşleştirme")
+            } footer: {
+                Text(toleranceProfileFooterText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Ses, Dil ve Erişilebilirlik")
+        .navigationBarTitleDisplayMode(.inline)
+        .animation(.easeInOut(duration: 0.22), value: draftSettings.sttEngine)
+        .animation(.easeInOut(duration: 0.22), value: draftSettings.classroomModeEnabled)
+        .animation(.spring(response: 0.32, dampingFraction: 0.82), value: draftSettings.speechTolerance)
+    }
+}
+
+// MARK: - Kategori 3: PDF Okuma ve Kaydırma
+private struct PDFReadingSettingsSubpage: View {
+    @Binding var draftSettings: AppSettings
+
+    var body: some View {
+        Form {
+            Section {
                 Toggle(isOn: $draftSettings.autoScrollPDF) {
                     SettingsRowLabel("Otomatik Kaydırma", systemImage: "arrow.up.and.down.text.horizontal", color: .blue)
                 }
@@ -179,15 +626,29 @@ struct SettingsSheet: View {
                     .padding(.vertical, 2)
                 }
             } header: {
-                Text("PDF Okuma ve Kaydırma")
+                Text("Sayfa Akışı")
             } footer: {
                 Text("Otomatik kaydırma aktif kelimeyi kontrol çubuğunun üstünde tutar; manuel kaydırma yaptığında 3 saniye boyunca müdahale etmez.")
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Okuma Akışı")
+        .navigationBarTitleDisplayMode(.inline)
+        .animation(.easeInOut(duration: 0.22), value: draftSettings.autoScrollPDF)
     }
+}
 
-    @ViewBuilder
-    private var turnAlertSection: some View {
+// MARK: - Kategori 4: Sıra Uyarısı
+private struct TurnAlertSettingsSubpage: View {
+    @Environment(ReaderViewModel.self) private var viewModel
+    @Binding var draftSettings: AppSettings
+
+    @State private var newTriggerKeywordInput: String = ""
+    @State private var isNotificationDenied: Bool = false
+
+    var body: some View {
+        Form {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -269,7 +730,7 @@ struct SettingsSheet: View {
                     .disabled(!viewModel.hasGeminiKey)
 
                     if !viewModel.hasGeminiKey {
-                        Text("Gemini Akıllı Algılama için Gelişmiş Ayarlar'dan Gemini API anahtarı ekleyin.")
+                        Text("Gemini Akıllı Algılama için Bağlantılar, Anahtarlar ve Demo bölümünden Gemini anahtarı ekleyin.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -287,183 +748,16 @@ struct SettingsSheet: View {
                 Text("Eklediğin isim veya kelimeler duyulduğunda titreşim ve bildirimle uyarır; arka plandayken küçük kartı kapatıp tek dokunuşla dönmeni sağlar.")
                     .fixedSize(horizontal: false, vertical: true)
             }
-    }
-
-    @ViewBuilder
-    private var appearanceSection: some View {
-            Section {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        SettingsRowLabel("Okuma Teması", systemImage: "paintpalette.fill", color: .purple)
-                        Spacer()
-                        Text(draftSettings.theme.rawValue)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(Color.primary.opacity(0.06)))
-                    }
-
-                    HStack(spacing: 10) {
-                        ForEach([ReaderTheme.light, .sepia, .dark], id: \.self) { theme in
-                            ReaderThemePreviewCard(
-                                theme: theme,
-                                highlightColor: draftSettings.highlightColor.swiftUIColor,
-                                isSelected: draftSettings.theme == theme
-                            ) {
-                                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                                    draftSettings.theme = theme
-                                }
-                                if draftSettings.hapticsEnabled {
-                                    UISelectionFeedbackGenerator().selectionChanged()
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 6)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        SettingsRowLabel("Kütüphane Teması", systemImage: "books.vertical.fill", color: .brown)
-                        Spacer()
-                        Text(draftSettings.libraryTheme.rawValue)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(Color.primary.opacity(0.06)))
-                    }
-
-                    HStack(spacing: 10) {
-                        ForEach([LibraryThemeMode.light, .sepia, .dark], id: \.self) { mode in
-                            LibraryThemePreviewCard(
-                                mode: mode,
-                                isSelected: draftSettings.libraryTheme == mode
-                            ) {
-                                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                                    draftSettings.libraryTheme = mode
-                                }
-                                if draftSettings.hapticsEnabled {
-                                    UISelectionFeedbackGenerator().selectionChanged()
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 6)
-
-                Toggle(isOn: $draftSettings.keepScreenAwake) {
-                    SettingsRowLabel("Ekranı Açık Tut", systemImage: "sun.max.fill", color: .orange)
-                }
-
-                Toggle(isOn: $draftSettings.hapticsEnabled) {
-                    SettingsRowLabel("Dokunsal Geri Bildirim", systemImage: "iphone.radiowaves.left.and.right", color: .pink)
-                }
-            } header: {
-                Text("Görünüm ve Deneyim")
-            }
-    }
-
-    @ViewBuilder
-    private var advancedLinksSection: some View {
-            Section {
-                NavigationLink {
-                    FocusTypographySettingsSubpage(draftSettings: $draftSettings)
-                } label: {
-                    SettingsNavRow(
-                        title: "Odak Modu ve Tipografi",
-                        subtitle: "\(draftSettings.focusFontDesign.rawValue) • \(Int(draftSettings.focusFontSize)) pt",
-                        systemImage: "textformat.size",
-                        color: .indigo
-                    )
-                }
-
-                NavigationLink {
-                    PiPAppearanceSettingsSubpage(draftSettings: $draftSettings)
-                } label: {
-                    SettingsNavRow(
-                        title: "Küçük Kart",
-                        subtitle: "\(draftSettings.pipTheme.rawValue) • \(draftSettings.pipLayoutMode.rawValue)",
-                        systemImage: "pip.fill",
-                        color: .blue
-                    )
-                }
-
-                NavigationLink {
-                    AdvancedSettingsSubpage(draftSettings: $draftSettings)
-                        .environment(viewModel)
-                } label: {
-                    SettingsNavRow(
-                        title: "Gelişmiş Ses, API ve Demo",
-                        subtitle: advancedSummarySubtitle,
-                        systemImage: "slider.horizontal.3",
-                        color: .gray
-                    )
-                }
-
-                NavigationLink {
-                    BackupSettingsSubpage(draftSettings: $draftSettings)
-                        .environment(viewModel)
-                } label: {
-                    SettingsNavRow(
-                        title: "Yedekleme ve Veri",
-                        subtitle: "Verileri dışa ve içe aktar",
-                        systemImage: "externaldrive.badge.icloud",
-                        color: .green
-                    )
-                }
-
-                NavigationLink {
-                    SettingsGuideSubpage()
-                } label: {
-                    SettingsNavRow(
-                        title: "Ayarlar Rehberi",
-                        subtitle: "Tüm ayarların sade açıklaması",
-                        systemImage: "book.pages.fill",
-                        color: .teal
-                    )
-                }
-            } header: {
-                Text("Özelleştirme ve Gelişmiş")
-            } footer: {
-                HStack {
-                    Spacer()
-                    Text("t'Lectio 1.0")
-                        .accessibilityIdentifier("stealthHUDTrigger")
-                        .font(.caption2)
-                        .foregroundStyle(Color.secondary.opacity(0.45))
-                        .padding(.top, 10)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            let now = Date()
-                            if now.timeIntervalSince(lastSecretTapTime) > 2.5 {
-                                secretTapCount = 1
-                            } else {
-                                secretTapCount += 1
-                            }
-                            lastSecretTapTime = now
-                            if secretTapCount >= 5 {
-                                secretTapCount = 0
-                                draftSettings.showHiddenDiagnosticsHUD.toggle()
-                                if draftSettings.hapticsEnabled {
-                                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                }
-                            }
-                        }
-                    Spacer()
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Sıra ve İsim Uyarısı")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            UNUserNotificationCenter.current().getNotificationSettings { notifSettings in
+                DispatchQueue.main.async {
+                    isNotificationDenied = (notifSettings.authorizationStatus == .denied)
                 }
             }
-    }
-
-    private var advancedSummarySubtitle: String {
-        switch draftSettings.speechTolerance {
-        case .standard:
-            return "Standart"
-        case .articulatory:
-            return "Peltek & Harf Yutma"
-        case .maximum:
-            return "Maksimum Destek"
         }
     }
 
@@ -476,7 +770,6 @@ struct SettingsSheet: View {
     }
 }
 
-// MARK: - Apple Ayarlar Tarzı Tutarlı İkon & Satır Bileşenleri
 private struct SettingsIconBadge: View {
     let systemName: String
     let color: Color
@@ -650,148 +943,285 @@ private struct PiPAppearanceSettingsSubpage: View {
     }
 }
 
-// MARK: - Alt Sayfa 3: Gelişmiş Ayarlar (Ses İşleme, API Anahtarları, Demo)
-private struct AdvancedSettingsSubpage: View {
+// MARK: - Kategori 5: API Anahtarları ve Demo
+private struct APIsAndDemoSettingsSubpage: View {
     @Environment(ReaderViewModel.self) private var viewModel
     @Binding var draftSettings: AppSettings
 
     @State private var apiKeyInput: String = ""
+    @State private var azureRegionInput: String = ""
     @State private var keySavedFeedback: String?
     @State private var geminiKeyInput: String = ""
     @State private var geminiSavedFeedback: String?
 
-    private var toleranceProfileFooterText: String {
-        switch draftSettings.speechTolerance {
-        case .standard:
-            return "Standart mod hız ve doğruluk için dengelenmiştir: ağır telaffuz modülleri kapalı, tek kelime STT atlama koruması açıktır (%80 eşik)."
-        case .articulatory:
-            return "Uyarlanabilir modda tüm tolerans modüllerini ve hassasiyet eşiklerini Özelleştirilebilir Tolerans ekranından tek tek ayarlayabilirsin."
-        case .maximum:
-            return "Yüksek Tolerans modunda tüm 5 koruma modülü tam güçte (4 kelime atlama, esnek eşik) otomatik olarak aktiftir."
-        }
+    private var selectedEngine: STTEngineMode {
+        draftSettings.sttEngine
     }
 
     var body: some View {
+        let _ = viewModel.cloudUsageTick
+
         Form {
             Section {
-                Picker(selection: $draftSettings.speechTolerance) {
-                    ForEach(SpeechToleranceProfile.allCases) { profile in
-                        Text(profile.displayName).tag(profile)
+                Picker(selection: $draftSettings.sttEngine) {
+                    ForEach(STTEngineMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
                     }
                 } label: {
-                    SettingsRowLabel("Telaffuz Profili", systemImage: "waveform.and.magnifyingglass", color: .blue)
+                    SettingsRowLabel("Aktif Ses Motoru", systemImage: "waveform", color: .blue)
                 }
 
-                if draftSettings.speechTolerance == .articulatory {
-                    NavigationLink {
-                        CustomToleranceSettingsSubpage(tuning: $draftSettings.customTolerance)
-                    } label: {
-                        HStack {
-                            SettingsRowLabel("Özelleştirilebilir Tolerans", systemImage: "slider.horizontal.3", color: .purple)
-                            Spacer()
-                            Text("\(draftSettings.customTolerance.activeModuleCount)/3 aktif")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                Toggle(isOn: $draftSettings.enableHardwareNoiseSuppression) {
-                    SettingsRowLabel("Donanımsal Gürültü Bastırma", systemImage: "ear.and.waveform", color: .teal)
-                }
-
-                Toggle(isOn: $draftSettings.wideResyncEnabled) {
-                    SettingsRowLabel("Otomatik Yeniden Kilitlen", systemImage: "scope", color: .indigo)
-                }
-
-                Stepper(value: $draftSettings.lookaheadWindowSize, in: 6...14) {
-                    HStack {
-                        Text("İleri Bakış Penceresi")
-                        Spacer()
-                        Text("\(draftSettings.lookaheadWindowSize) kelime")
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Button {
-                    viewModel.testSelectedSTTEngine()
-                } label: {
-                    HStack {
-                        SettingsRowLabel("Ses Motorunu Test Et", systemImage: "mic.badge.plus", color: .green)
-                            .foregroundStyle(.primary)
-                        if viewModel.isTestingSTT {
-                            Spacer()
-                            ProgressView()
-                        }
-                    }
-                }
-                .disabled(viewModel.isTestingSTT)
-
-                if let testResult = viewModel.sttTestResult {
-                    Text(testResult)
+                if !selectedEngine.isCloudProvider {
+                    Label("Seçili Apple motoru cihaz içinde ücretsiz çalışır — API anahtarı gerekmez.", systemImage: "checkmark.seal.fill")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.green)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
-                Text("Ses İşleme ve Eşleştirme")
+                Text("Seçili Ses Motoru")
             } footer: {
-                Text(toleranceProfileFooterText)
+                Text("Aşağıda yalnızca şu an seçili olan ses motorunun anahtar girişi ve harcama limiti gösterilir.")
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Section {
-                SecureField("Deepgram API Anahtarı", text: $apiKeyInput)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+            if selectedEngine.isCloudProvider {
+                Section {
+                    Label(selectedEngine.freeTierBadge, systemImage: "gift.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.blue)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                HStack {
-                    Button("Keychain'e Kaydet") {
-                        if viewModel.saveDeepgramKey(apiKeyInput) {
-                            apiKeyInput = ""
-                            keySavedFeedback = "API anahtarı iOS Keychain içinde güvenle saklandı."
-                        } else {
-                            keySavedFeedback = "Anahtar kaydedilemedi. Cihaz kilidini açıp tekrar deneyin."
-                        }
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                    Spacer()
-
-                    if viewModel.hasDeepgramKey {
-                        Button("Sil", role: .destructive) {
-                            viewModel.deleteDeepgramKey()
-                            keySavedFeedback = "Deepgram anahtarı silindi."
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                }
-
-                if viewModel.hasDeepgramKey {
-                    Label("Deepgram anahtarı kayıtlı", systemImage: "checkmark.shield.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
-
-                if let feedback = keySavedFeedback {
-                    Text(feedback)
+                    Text(selectedEngine.apiKeyGuideText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    if let consoleURL = selectedEngine.apiKeyConsoleURL {
+                        Link(destination: consoleURL) {
+                            HStack {
+                                Label("Resmi Anahtar Sayfasını Aç", systemImage: "arrow.up.right.square.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text(selectedEngine.shortDisplayName)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    SecureField(selectedEngine.apiKeyPlaceholder, text: $apiKeyInput)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+
+                    if selectedEngine.requiresRegion {
+                        HStack {
+                            Text("Azure Bölge")
+                                .font(.subheadline)
+                            Spacer()
+                            TextField("westeurope", text: $azureRegionInput)
+                                .multilineTextAlignment(.trailing)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .font(.subheadline.monospaced())
+                                .onSubmit {
+                                    viewModel.saveAzureRegion(azureRegionInput)
+                                    keySavedFeedback = "Azure bölgesi (\(viewModel.azureRegion)) kaydedildi."
+                                }
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        Button {
+                            if let clip = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty {
+                                apiKeyInput = clip
+                                keySavedFeedback = "Panodan yapıştırıldı. Kaydet'e dokunabilirsin."
+                            } else {
+                                keySavedFeedback = "Panoda yapıştırılacak metin bulunamadı."
+                            }
+                        } label: {
+                            Label("Yapıştır", systemImage: "doc.on.clipboard")
+                        }
+                        .buttonStyle(.borderless)
+
+                        Button("Kaydet") {
+                            if selectedEngine.requiresRegion {
+                                viewModel.saveAzureRegion(azureRegionInput)
+                            }
+                            if viewModel.saveAPIKey(apiKeyInput, for: selectedEngine) {
+                                apiKeyInput = ""
+                                keySavedFeedback = "\(selectedEngine.shortDisplayName) anahtarı iOS Keychain içinde güvenle saklandı."
+                            } else {
+                                keySavedFeedback = "Anahtar kaydedilemedi. Cihaz kilidini açıp tekrar deneyin."
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .fontWeight(.semibold)
+                        .disabled(apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Spacer()
+
+                        if viewModel.hasAPIKey(for: selectedEngine) {
+                            Button("Sil", role: .destructive) {
+                                viewModel.deleteAPIKey(for: selectedEngine)
+                                keySavedFeedback = "\(selectedEngine.shortDisplayName) anahtarı silindi."
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+
+                    if viewModel.hasAPIKey(for: selectedEngine) {
+                        Label("\(selectedEngine.shortDisplayName) anahtarı kayıtlı", systemImage: "checkmark.shield.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    }
+
+                    if let feedback = keySavedFeedback {
+                        Text(feedback)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } header: {
+                    Text("\(selectedEngine.shortDisplayName) Anahtarı")
                 }
-            } header: {
-                Text("Deepgram Pro")
+
+                Section {
+                    let snap = viewModel.cloudUsageStore.snapshot(for: selectedEngine)
+                    let usedMin = viewModel.cloudUsageStore.usedMinutes(for: selectedEngine)
+                    let spendUSD = viewModel.cloudUsageStore.estimatedSpendUSD(for: selectedEngine)
+                    let remainingMin = viewModel.cloudUsageStore.remainingFreeMinutes(for: selectedEngine)
+                    let progress = viewModel.cloudUsageStore.quotaProgress(for: selectedEngine)
+                    let overLimit = viewModel.cloudUsageStore.isOverLimit(for: selectedEngine)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Tahmini Kullanım")
+                                .font(.subheadline.weight(.medium))
+                            Spacer()
+                            Text(String(format: "%.1f dk · ~$%.2f", usedMin, spendUSD))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(overLimit ? .red : .secondary)
+                        }
+
+                        ProgressView(value: progress)
+                            .tint(overLimit ? .red : .accentColor)
+
+                        HStack {
+                            if snap.spendingLimitUSD > 0 {
+                                Text(String(format: "Özel limit: $%.0f", snap.spendingLimitUSD))
+                            } else {
+                                Text(String(format: "Ücretsiz kota kalan: ~%.0f dk", remainingMin))
+                            }
+                            Spacer()
+                            Text(String(format: "Tarife: ~$%.2f/saat", selectedEngine.estimatedHourlyCostUSD))
+                        }
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+
+                    if overLimit {
+                        Label("Belirlenen kota veya harcama sınırına ulaşıldı. Ücretsiz Apple motoruna geçebilir veya sağlayıcı panelini kontrol edebilirsin.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Stepper(
+                        value: Binding(
+                            get: { snap.spendingLimitUSD },
+                            set: { viewModel.setSpendingLimitUSD($0, for: selectedEngine) }
+                        ),
+                        in: 0...300,
+                        step: 5
+                    ) {
+                        HStack {
+                            Text("Harcama Uyarı Limiti")
+                            Spacer()
+                            Text(snap.spendingLimitUSD == 0 ? "Ücretsiz Kota" : String(format: "$%.0f", snap.spendingLimitUSD))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if selectedEngine.supportsLiveQuotaCheck && viewModel.hasAPIKey(for: selectedEngine) {
+                        Button {
+                            viewModel.refreshLiveQuota(for: selectedEngine)
+                        } label: {
+                            HStack {
+                                Label(
+                                    viewModel.isFetchingLiveQuota ? "Canlı Kredi Sorgulanıyor..." : "Canlı Krediyi Sorgula",
+                                    systemImage: "arrow.clockwise.circle.fill"
+                                )
+                                Spacer()
+                                if viewModel.isFetchingLiveQuota {
+                                    ProgressView()
+                                }
+                            }
+                        }
+                        .disabled(viewModel.isFetchingLiveQuota)
+
+                        if let live = viewModel.liveQuotaInfo {
+                            Label(live.summary, systemImage: "gauge.with.dots.needle.67percent")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.green)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else if let err = viewModel.liveQuotaError {
+                            Text(err)
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    HStack {
+                        if let billingURL = selectedEngine.billingDashboardURL {
+                            Link(destination: billingURL) {
+                                Label("Fatura / Kota Paneli", systemImage: "creditcard.fill")
+                                    .font(.subheadline)
+                            }
+                        }
+                        Spacer()
+                        Button("Sayacı Sıfırla", role: .destructive) {
+                            viewModel.resetCloudUsage(for: selectedEngine)
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.subheadline)
+                    }
+                } header: {
+                    Text("\(selectedEngine.shortDisplayName) Harcama Limiti ve Kota")
+                } footer: {
+                    Text("Dinleme süren canlı ölçülerek tahmini maliyet hesaplanır. Kesin fatura bakiyesi için sağlayıcının Fatura Paneli bağlantısını kullanabilirsin.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Section {
+                if let geminiURL = URL(string: "https://aistudio.google.com/apikey") {
+                    Link(destination: geminiURL) {
+                        Label("Google AI Studio Anahtar Sayfasını Aç", systemImage: "arrow.up.right.square.fill")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                }
+
                 SecureField("Gemini API Anahtarı", text: $geminiKeyInput)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
 
-                HStack {
-                    Button("Keychain'e Kaydet") {
+                HStack(spacing: 12) {
+                    Button {
+                        if let clip = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty {
+                            geminiKeyInput = clip
+                            geminiSavedFeedback = "Panodan yapıştırıldı. Kaydet'e dokunabilirsin."
+                        } else {
+                            geminiSavedFeedback = "Panoda yapıştırılacak metin bulunamadı."
+                        }
+                    } label: {
+                        Label("Yapıştır", systemImage: "doc.on.clipboard")
+                    }
+                    .buttonStyle(.borderless)
+
+                    Button("Kaydet") {
                         if viewModel.saveGeminiKey(geminiKeyInput) {
                             geminiKeyInput = ""
                             geminiSavedFeedback = "Gemini anahtarı Keychain'de güvenle saklandı."
@@ -800,6 +1230,7 @@ private struct AdvancedSettingsSubpage: View {
                         }
                     }
                     .buttonStyle(.borderless)
+                    .fontWeight(.semibold)
                     .disabled(geminiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                     Spacer()
@@ -859,9 +1290,17 @@ private struct AdvancedSettingsSubpage: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Gelişmiş Ayarlar")
+        .navigationTitle("Bağlantılar ve Demo")
         .navigationBarTitleDisplayMode(.inline)
-        .animation(.spring(response: 0.32, dampingFraction: 0.82), value: draftSettings.speechTolerance)
+        .onAppear {
+            azureRegionInput = viewModel.azureRegion
+        }
+        .onChange(of: draftSettings.sttEngine) { _, _ in
+            apiKeyInput = ""
+            keySavedFeedback = nil
+            viewModel.liveQuotaInfo = nil
+            viewModel.liveQuotaError = nil
+        }
     }
 }
 
@@ -869,23 +1308,23 @@ private struct AdvancedSettingsSubpage: View {
 private struct CustomToleranceSettingsSubpage: View {
     @Binding var tuning: SpeechToleranceTuning
 
-    private var strictnessZone: (label: String, detail: String, tint: Color) {
+    private var strictnessLabel: String {
         if tuning.strictnessLevel < 0.74 {
-            return ("Esnek", "Eksik veya farklı duyulan kelimeleri daha kolay yakalar.", .teal)
+            return "Esnek"
         } else if tuning.strictnessLevel <= 0.84 {
-            return ("Dengeli", "Hız ve doğruluk arasında günlük okuma için ideal denge.", .blue)
+            return "Dengeli"
         } else {
-            return ("Sıkı", "Yalnızca çok net eşleşmelerde ilerler, yanlış sıçramaları azaltır.", .indigo)
+            return "Sıkı"
         }
     }
 
-    private var offTextZone: (label: String, detail: String, tint: Color) {
+    private var offTextLabel: String {
         if tuning.offTextDelaySeconds <= 3.0 {
-            return ("Hızlı", "Metin dışı sohbet başladığında kısa sürede duraklatır.", .orange)
+            return "Hızlı"
         } else if tuning.offTextDelaySeconds <= 5.5 {
-            return ("Dengeli", "Kısa açıklamalarda takibi kesmeden sabırlı bekler.", .blue)
+            return "Dengeli"
         } else {
-            return ("Sabırlı", "Uzun yan açıklamalardan sonra bile kaldığın yerden devam eder.", .teal)
+            return "Sabırlı"
         }
     }
 
@@ -896,6 +1335,17 @@ private struct CustomToleranceSettingsSubpage: View {
                     presetButton(title: "Sıkı", preset: .strict)
                     presetButton(title: "Dengeli", preset: .balanced)
                     presetButton(title: "Maksimum", preset: .maximumSupport)
+                    presetButton(
+                        title: "Amfi",
+                        preset: SpeechToleranceTuning(
+                            letterConfusionEnabled: true,
+                            mispronunciationEnabled: true,
+                            wordSkipResilienceEnabled: true,
+                            maxSkippedWords: 4,
+                            strictnessLevel: 0.70,
+                            offTextDelaySeconds: 6.0
+                        )
+                    )
                 }
                 .padding(.vertical, 2)
             } header: {
@@ -934,39 +1384,29 @@ private struct CustomToleranceSettingsSubpage: View {
             }
 
             Section {
-                SoftIndustrialSliderControl(
-                    title: "Eşleşme Eşiği",
-                    systemImage: "dial.medium.fill",
-                    valueText: "%\(Int((tuning.strictnessLevel * 100).rounded()))",
-                    zoneLabel: strictnessZone.label,
-                    zoneDetail: strictnessZone.detail,
-                    tint: strictnessZone.tint,
-                    leftCaption: "Esnek",
-                    centerCaption: "Dengeli",
-                    rightCaption: "Sıkı",
-                    value: $tuning.strictnessLevel,
-                    range: 0.65...0.92,
-                    step: 0.01,
-                    tickCount: 7
-                )
-                .padding(.vertical, 6)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Eşleşme Eşiği")
+                        Spacer()
+                        Text("%\(Int((tuning.strictnessLevel * 100).rounded())) · \(strictnessLabel)")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $tuning.strictnessLevel, in: 0.65...0.92, step: 0.01)
+                }
+                .padding(.vertical, 2)
 
-                SoftIndustrialSliderControl(
-                    title: "PDF Dışı Konuşma Gecikmesi",
-                    systemImage: "timer",
-                    valueText: String(format: "%.1f sn", tuning.offTextDelaySeconds),
-                    zoneLabel: offTextZone.label,
-                    zoneDetail: offTextZone.detail,
-                    tint: offTextZone.tint,
-                    leftCaption: "2.0 sn · Hızlı",
-                    centerCaption: "5.0 sn",
-                    rightCaption: "8.0 sn · Sabırlı",
-                    value: $tuning.offTextDelaySeconds,
-                    range: 2.0...8.0,
-                    step: 0.5,
-                    tickCount: 7
-                )
-                .padding(.vertical, 6)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("PDF Dışı Konuşma Gecikmesi")
+                        Spacer()
+                        Text(String(format: "%.1f sn · %@", tuning.offTextDelaySeconds, offTextLabel))
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $tuning.offTextDelaySeconds, in: 2.0...8.0, step: 0.5)
+                }
+                .padding(.vertical, 2)
             } header: {
                 Text("Hassasiyet ve Zamanlama")
             } footer: {
@@ -1005,182 +1445,6 @@ private struct CustomToleranceSettingsSubpage: View {
     }
 }
 
-/// Soft-endüstriyel hassas kaydırma çubuğu (değer rozeti, bölge etiketi, ölçek çentikleri ve dokunsal adım).
-private struct SoftIndustrialSliderControl: View {
-    let title: String
-    let systemImage: String
-    let valueText: String
-    let zoneLabel: String
-    let zoneDetail: String
-    let tint: Color
-    let leftCaption: String
-    let centerCaption: String
-    let rightCaption: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let step: Double
-    let tickCount: Int
-
-    @State private var isDragging: Bool = false
-
-    private var progress: Double {
-        let span = range.upperBound - range.lowerBound
-        guard span > 0 else { return 0 }
-        return min(max((value - range.lowerBound) / span, 0), 1)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 24, height: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(tint.opacity(0.12))
-                    )
-
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-
-                Spacer(minLength: 6)
-
-                Text(zoneLabel)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(tint.opacity(0.12)))
-
-                Text(valueText)
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.primary.opacity(0.06))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-                            )
-                    )
-            }
-
-            GeometryReader { geo in
-                let trackHeight: CGFloat = 10
-                let thumbSize: CGFloat = 24
-                let usableWidth = max(1, geo.size.width - thumbSize)
-                let thumbX = CGFloat(progress) * usableWidth
-
-                ZStack(alignment: .leading) {
-                    // Gömülü alt ray
-                    Capsule()
-                        .fill(Color.primary.opacity(0.08))
-                        .frame(height: trackHeight)
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
-                        )
-
-                    // Ölçek çentikleri
-                    HStack {
-                        ForEach(0..<max(2, tickCount), id: \.self) { index in
-                            Circle()
-                                .fill(Color.primary.opacity(0.16))
-                                .frame(width: 2.5, height: 2.5)
-                            if index < max(2, tickCount) - 1 {
-                                Spacer()
-                            }
-                        }
-                    }
-                    .padding(.horizontal, thumbSize / 2)
-
-                    // Aktif dolgu çubuğu
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [tint.opacity(0.68), tint],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(trackHeight, thumbX + thumbSize / 2), height: trackHeight)
-
-                    // Tutma diski
-                    Circle()
-                        .fill(Color(.systemBackground))
-                        .frame(width: thumbSize, height: thumbSize)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(tint, lineWidth: isDragging ? 2.5 : 2)
-                        )
-                        .overlay(
-                            Circle()
-                                .fill(tint)
-                                .frame(width: 6, height: 6)
-                        )
-                        .shadow(color: Color.black.opacity(0.14), radius: isDragging ? 5 : 3, y: 1.5)
-                        .scaleEffect(isDragging ? 1.08 : 1.0)
-                        .offset(x: thumbX)
-                }
-                .frame(height: 32)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { gesture in
-                            if !isDragging { isDragging = true }
-                            let fraction = min(max((gesture.location.x - thumbSize / 2) / usableWidth, 0), 1)
-                            let rawVal = range.lowerBound + Double(fraction) * (range.upperBound - range.lowerBound)
-                            let stepped = (rawVal / step).rounded() * step
-                            let clamped = min(max(stepped, range.lowerBound), range.upperBound)
-                            if abs(clamped - value) >= step * 0.45 {
-                                value = clamped
-                                UISelectionFeedbackGenerator().selectionChanged()
-                            }
-                        }
-                        .onEnded { _ in
-                            withAnimation(.spring(response: 0.22, dampingFraction: 0.78)) {
-                                isDragging = false
-                            }
-                        }
-                )
-            }
-            .frame(height: 32)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(title)
-            .accessibilityValue("\(valueText), \(zoneLabel)")
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment:
-                    value = min(range.upperBound, ((value + step) / step).rounded() * step)
-                case .decrement:
-                    value = max(range.lowerBound, ((value - step) / step).rounded() * step)
-                @unknown default:
-                    break
-                }
-            }
-
-            HStack {
-                Text(leftCaption)
-                Spacer()
-                Text(centerCaption)
-                Spacer()
-                Text(rightCaption)
-            }
-            .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(.secondary)
-
-            Text(zoneDetail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 // MARK: - Alt Sayfa 4: Yedekleme ve Veri Güvenliği
 private struct BackupSettingsSubpage: View {
     @Environment(ReaderViewModel.self) private var viewModel
@@ -1214,7 +1478,7 @@ private struct BackupSettingsSubpage: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Yedekleme")
+        .navigationTitle("Veri ve Yedekleme")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             cachedBackupDoc = viewModel.exportBackupDocument()
@@ -1232,86 +1496,132 @@ private struct BackupSettingsSubpage: View {
         }
     }
 }
-// MARK: - Görsel Tema Önizleme Kartları
+// MARK: - Stüdyo Kalitesinde Görsel Tema Önizleme Kartları
 private struct ReaderThemePreviewCard: View {
     let theme: ReaderTheme
     let highlightColor: Color
     let isSelected: Bool
     let action: () -> Void
 
-    private var surfaceColor: Color {
+    private var canvasColor: Color {
         switch theme {
         case .light: return Color(red: 0.99, green: 0.99, blue: 1.0)
-        case .sepia: return Color(red: 0.96, green: 0.92, blue: 0.85)
-        case .dark: return Color(red: 0.11, green: 0.12, blue: 0.15)
+        case .sepia: return Color(red: 0.96, green: 0.92, blue: 0.84)
+        case .dark: return Color(red: 0.10, green: 0.11, blue: 0.14)
+        }
+    }
+
+    private var headerBarColor: Color {
+        switch theme {
+        case .light: return Color(red: 0.94, green: 0.95, blue: 0.97)
+        case .sepia: return Color(red: 0.91, green: 0.86, blue: 0.77)
+        case .dark: return Color(red: 0.15, green: 0.17, blue: 0.21)
         }
     }
 
     private var inkColor: Color {
         switch theme {
-        case .light: return Color(red: 0.18, green: 0.20, blue: 0.24)
-        case .sepia: return Color(red: 0.32, green: 0.25, blue: 0.17)
-        case .dark: return Color(red: 0.88, green: 0.90, blue: 0.94)
+        case .light: return Color(red: 0.16, green: 0.18, blue: 0.23)
+        case .sepia: return Color(red: 0.30, green: 0.23, blue: 0.15)
+        case .dark: return Color(red: 0.90, green: 0.92, blue: 0.96)
+        }
+    }
+
+    private var subtitleTag: String {
+        switch theme {
+        case .light: return "Gündüz"
+        case .sepia: return "Kağıt"
+        case .dark: return "Gece"
         }
     }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 7) {
-                // Mini sayfa önizlemesi
-                VStack(alignment: .leading, spacing: 5) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(inkColor.opacity(0.65))
-                        .frame(width: 34, height: 4)
-
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(inkColor.opacity(0.28))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 3.5)
-
+            VStack(spacing: 8) {
+                // Mini okuyucu ekranı önizlemesi
+                VStack(alignment: .leading, spacing: 0) {
+                    // Üst mini araç çubuğu
                     HStack(spacing: 3) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(inkColor.opacity(0.28))
-                            .frame(width: 18, height: 3.5)
-
-                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                            .fill(highlightColor.opacity(0.75))
-                            .frame(width: 24, height: 5.5)
-
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(inkColor.opacity(0.28))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 3.5)
+                        Circle().fill(inkColor.opacity(0.28)).frame(width: 3.5, height: 3.5)
+                        Spacer()
+                        Capsule().fill(inkColor.opacity(0.22)).frame(width: 24, height: 4)
+                        Spacer()
+                        Circle().fill(inkColor.opacity(0.28)).frame(width: 3.5, height: 3.5)
                     }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(headerBarColor)
 
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(inkColor.opacity(0.24))
-                        .frame(width: 48, height: 3.5)
+                    // Mini metin bloğu + canlı vurgulu kelime
+                    VStack(alignment: .leading, spacing: 5) {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(inkColor.opacity(0.72))
+                            .frame(width: 38, height: 4.5)
+
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(inkColor.opacity(0.26))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 3.2)
+
+                        HStack(spacing: 3) {
+                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                .fill(inkColor.opacity(0.26))
+                                .frame(width: 14, height: 3.2)
+
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(highlightColor.opacity(0.85))
+                                .frame(width: 28, height: 6.5)
+
+                            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                .fill(inkColor.opacity(0.26))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 3.2)
+                        }
+
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(inkColor.opacity(0.22))
+                            .frame(width: 52, height: 3.2)
+
+                        Spacer(minLength: 4)
+
+                        // Mini alt ilerleme çubuğu
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(inkColor.opacity(0.14))
+                                Capsule().fill(highlightColor).frame(width: geo.size.width * 0.55)
+                            }
+                        }
+                        .frame(height: 3)
+                    }
+                    .padding(8)
                 }
-                .padding(10)
-                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(surfaceColor)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .strokeBorder(
-                                    isSelected ? Color.accentColor : Color.primary.opacity(0.12),
-                                    lineWidth: isSelected ? 2 : 0.75
-                                )
+                .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
+                .background(canvasColor)
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? Color.accentColor : Color.primary.opacity(0.13),
+                            lineWidth: isSelected ? 2.2 : 0.8
                         )
                 )
-                .shadow(color: Color.black.opacity(isSelected ? 0.10 : 0.04), radius: isSelected ? 5 : 2, y: 1.5)
+                .shadow(color: Color.black.opacity(isSelected ? 0.14 : 0.05), radius: isSelected ? 7 : 3, y: 2)
+                .scaleEffect(isSelected ? 1.02 : 1.0)
 
-                HStack(spacing: 4) {
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
+                VStack(spacing: 1) {
+                    HStack(spacing: 4) {
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        Text(theme.rawValue)
+                            .font(.caption.weight(isSelected ? .bold : .semibold))
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                     }
-                    Text(theme.rawValue)
-                        .font(.caption.weight(isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                    Text(subtitleTag)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -1328,66 +1638,90 @@ private struct LibraryThemePreviewCard: View {
 
     private var surfaceColor: Color {
         switch mode {
-        case .light: return Color(red: 0.96, green: 0.97, blue: 0.98)
-        case .sepia: return Color(red: 0.95, green: 0.91, blue: 0.84)
-        case .dark: return Color(red: 0.10, green: 0.11, blue: 0.14)
+        case .light: return Color(red: 0.95, green: 0.96, blue: 0.98)
+        case .sepia: return Color(red: 0.94, green: 0.90, blue: 0.82)
+        case .dark: return Color(red: 0.09, green: 0.10, blue: 0.13)
         }
     }
 
     private var cardColor: Color {
         switch mode {
         case .light: return Color.white
-        case .sepia: return Color(red: 0.99, green: 0.96, blue: 0.91)
-        case .dark: return Color(red: 0.17, green: 0.19, blue: 0.23)
+        case .sepia: return Color(red: 0.98, green: 0.95, blue: 0.89)
+        case .dark: return Color(red: 0.16, green: 0.18, blue: 0.22)
         }
     }
 
     private var inkColor: Color {
         switch mode {
-        case .light: return Color(red: 0.22, green: 0.24, blue: 0.28)
-        case .sepia: return Color(red: 0.34, green: 0.26, blue: 0.18)
-        case .dark: return Color(red: 0.85, green: 0.88, blue: 0.93)
+        case .light: return Color(red: 0.20, green: 0.22, blue: 0.27)
+        case .sepia: return Color(red: 0.32, green: 0.24, blue: 0.16)
+        case .dark: return Color(red: 0.88, green: 0.90, blue: 0.95)
+        }
+    }
+
+    private var subtitleTag: String {
+        switch mode {
+        case .light: return "Ferah"
+        case .sepia: return "Sıcak"
+        case .dark: return "Koyu"
         }
     }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 7) {
-                // Mini kütüphane kart ızgarası önizlemesi
+            VStack(spacing: 8) {
+                // Mini kütüphane rafı önizlemesi
                 VStack(alignment: .leading, spacing: 6) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(inkColor.opacity(0.35))
-                        .frame(width: 28, height: 3.5)
+                    // Mini arama çubuğu
+                    HStack(spacing: 4) {
+                        Circle().fill(inkColor.opacity(0.25)).frame(width: 4, height: 4)
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(inkColor.opacity(0.18))
+                            .frame(width: 30, height: 3)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(cardColor)
+                    )
 
+                    // 2'li kitap kartları + ilerleme çizgileri
                     HStack(spacing: 6) {
-                        miniBookTile(accent: .blue)
-                        miniBookTile(accent: .orange)
+                        miniBookTile(accent: .blue, progress: 0.72)
+                        miniBookTile(accent: .orange, progress: 0.38)
                     }
                 }
-                .padding(9)
-                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(surfaceColor)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .strokeBorder(
-                                    isSelected ? Color.accentColor : Color.primary.opacity(0.12),
-                                    lineWidth: isSelected ? 2 : 0.75
-                                )
+                .padding(8)
+                .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
+                .background(surfaceColor)
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? Color.accentColor : Color.primary.opacity(0.13),
+                            lineWidth: isSelected ? 2.2 : 0.8
                         )
                 )
-                .shadow(color: Color.black.opacity(isSelected ? 0.10 : 0.04), radius: isSelected ? 5 : 2, y: 1.5)
+                .shadow(color: Color.black.opacity(isSelected ? 0.14 : 0.05), radius: isSelected ? 7 : 3, y: 2)
+                .scaleEffect(isSelected ? 1.02 : 1.0)
 
-                HStack(spacing: 4) {
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
+                VStack(spacing: 1) {
+                    HStack(spacing: 4) {
+                        if isSelected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                        Text(mode.rawValue)
+                            .font(.caption.weight(isSelected ? .bold : .semibold))
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                     }
-                    Text(mode.rawValue)
-                        .font(.caption.weight(isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                    Text(subtitleTag)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -1396,26 +1730,35 @@ private struct LibraryThemePreviewCard: View {
         .buttonStyle(.plain)
     }
 
-    private func miniBookTile(accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+    private func miniBookTile(accent: Color, progress: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 3.5) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(accent.opacity(0.65))
-                .frame(width: 14, height: 3)
+                .fill(accent.opacity(0.78))
+                .frame(maxWidth: .infinity)
+                .frame(height: 11)
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(inkColor.opacity(0.30))
+                .fill(inkColor.opacity(0.32))
                 .frame(maxWidth: .infinity)
                 .frame(height: 2.5)
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                 .fill(inkColor.opacity(0.20))
                 .frame(width: 18, height: 2.5)
+            Spacer(minLength: 2)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(inkColor.opacity(0.14))
+                    Capsule().fill(accent).frame(width: geo.size.width * progress)
+                }
+            }
+            .frame(height: 2.5)
         }
         .padding(5)
-        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(cardColor)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .strokeBorder(inkColor.opacity(0.10), lineWidth: 0.5)
                 )
         )
@@ -1440,29 +1783,39 @@ private struct SettingsGuideSubpage: View {
 
     private let groups: [GuideGroup] = [
         GuideGroup(
-            title: "Ses ve Dil",
-            icon: "waveform",
-            color: .blue,
+            title: "Görünüm, Tema ve Özelleştirme",
+            icon: "paintpalette.fill",
+            color: .purple,
             items: [
-                GuideItem(name: "Ses Motoru", summary: "Konuşmayı yazıya çeviren motoru seçersin. Apple yerleşik çalışır, Deepgram bulut üzerinden daha yüksek doğruluk sunar."),
-                GuideItem(name: "Okuma Dili", summary: "Okunan PDF'nin dilini belirler. Doğru dili seçmek kelime yakalama hızını artırır."),
-                GuideItem(name: "Cihaz İçi Tanıma", summary: "Apple motorunu internet olmadan, doğrudan telefon içinde çalıştırır."),
-                GuideItem(name: "Sınıf / Uzak Ses", summary: "Konuşmacı uzaktaysa mikrofon hassasiyetini yükselterek sesi daha net duymayı sağlar.")
+                GuideItem(name: "Okuma ve Kütüphane Teması", summary: "Okuma ekranının ve belge listesinin Açık, Sepya veya Koyu görünümünü birbirinden bağımsız seçebilirsin."),
+                GuideItem(name: "Vurgu Rengi", summary: "Okunan kelimenin üzerinde görünen fosforlu işaretin rengini belirler."),
+                GuideItem(name: "Ekranı Açık Tut ve Dokunsal Geri Bildirim", summary: "Dinleme sırasında ekranın kapanmasını engeller ve önemli adımlarda hafif titreşim verir."),
+                GuideItem(name: "Odak Modu ve Küçük Kart", summary: "Sade metin akışının yazı tipini, boyutunu ve diğer uygulamalarda yüzen küçük kartın görünümünü özelleştirir.")
             ]
         ),
         GuideGroup(
-            title: "PDF Okuma ve Kaydırma",
+            title: "Ses, Dil ve Erişilebilirlik",
+            icon: "waveform.and.magnifyingglass",
+            color: .blue,
+            items: [
+                GuideItem(name: "Ses Motoru ve Okuma Dili", summary: "Konuşmayı yazıya çeviren motoru ve belgenin dilini seçersin. Doğru dil seçimi kelime yakalama hızını artırır."),
+                GuideItem(name: "Cihaz İçi Tanıma ve Sınıf Modu", summary: "Apple motorunu internet olmadan çalıştırmanı ve uzaktaki konuşmacıyı daha net duymanı sağlar."),
+                GuideItem(name: "Telaffuz Profili ve Tolerans", summary: "Takibin ne kadar sıkı veya esnek olacağını belirler. Uyarlanabilir seçilirse eşleşme eşiğini ve gecikmeyi ince ayarlayabilirsin."),
+                GuideItem(name: "Gürültü Bastırma, Yeniden Kilitlen ve İleri Bakış", summary: "Arka plan seslerini azaltır, takip koparsa doğru yeri otomatik bulur ve kaç kelime ilerisinin taranacağını belirler.")
+            ]
+        ),
+        GuideGroup(
+            title: "Okuma Akışı ve Sayfa Takibi",
             icon: "arrow.up.and.down.text.horizontal",
             color: .teal,
             items: [
-                GuideItem(name: "Vurgu Rengi", summary: "Okunan kelimenin üzerinde görünen fosforlu işaretin rengini değiştirir."),
                 GuideItem(name: "Otomatik Kaydırma", summary: "Okuma ilerledikçe sayfayı kendiliğinden aşağı kaydırır. Elle kaydırırsan 3 saniye boyunca seni bölmez."),
                 GuideItem(name: "Kaydırma Modu ve Akıcılığı", summary: "Sayfanın satır satır mı yoksa yumuşak mı kayacağını ve kaydırma hızını ayarlar."),
                 GuideItem(name: "Yakınlaştırma", summary: "Okunan satırı daha rahat görmen için PDF'yi otomatik yakınlaştırır.")
             ]
         ),
         GuideGroup(
-            title: "Sıra Uyarısı",
+            title: "Sıra ve İsim Uyarısı",
             icon: "bell.badge.fill",
             color: .orange,
             items: [
@@ -1472,43 +1825,20 @@ private struct SettingsGuideSubpage: View {
             ]
         ),
         GuideGroup(
-            title: "Görünüm ve Deneyim",
-            icon: "paintpalette.fill",
-            color: .purple,
-            items: [
-                GuideItem(name: "Okuma ve Kütüphane Teması", summary: "Okuma ekranının ve belge listesinin Açık, Sepya veya Koyu renk görünümünü belirler."),
-                GuideItem(name: "Ekranı Açık Tut", summary: "Dinleme sırasında ekranın kendiliğinden kapanmasını engeller."),
-                GuideItem(name: "Dokunsal Geri Bildirim", summary: "Önemli işlemlerde hafif titreşim hissi verir.")
-            ]
-        ),
-        GuideGroup(
-            title: "Odak Modu ve Küçük Kart",
-            icon: "textformat.size",
-            color: .indigo,
-            items: [
-                GuideItem(name: "Odak Modu ve Tipografi", summary: "PDF'yi sade metin akışı olarak okurken yazı tipini, boyutunu ve satır aralığını ayarlamanı sağlar."),
-                GuideItem(name: "Küçük Kart", summary: "Başka bir uygulamadayken ekranda yüzen mini takip penceresinin temasını ve düzenini seçersin.")
-            ]
-        ),
-        GuideGroup(
-            title: "Gelişmiş Ayarlar ve Tolerans",
-            icon: "slider.horizontal.3",
-            color: .gray,
-            items: [
-                GuideItem(name: "Telaffuz Profili", summary: "Takibin ne kadar sıkı veya esnek olacağını belirler. Uyarlanabilir seçilirse her ayarı tek tek düzenleyebilirsin."),
-                GuideItem(name: "Eşleşme Eşiği", summary: "Bir kelimenin kabul edilmesi için gereken benzerlik oranıdır. Yükseldikçe yanlış atlama azalır, düştükçe zor duyulan kelimeler daha kolay yakalanır."),
-                GuideItem(name: "PDF Dışı Konuşma Gecikmesi", summary: "Konuşmacı metin dışı bir açıklama yaptığında uygulamanın kaç saniye sonra beklemeye geçeceğini belirler."),
-                GuideItem(name: "Gürültü Bastırma ve Yeniden Kilitlen", summary: "Arka plan seslerini azaltır ve okuma kaybolursa metinde doğru yeri kendiliğinden yeniden bulur."),
-                GuideItem(name: "İleri Bakış Penceresi", summary: "Uygulamanın aktif kelimeden sonra kaç kelime ilerisini aynı anda tarayacağını belirler."),
-                GuideItem(name: "API Anahtarları ve Demo Modu", summary: "Deepgram ve Gemini anahtarlarını güvenle saklamanı, ayrıca mikrofon olmadan akışı denemeni sağlar.")
-            ]
-        ),
-        GuideGroup(
-            title: "Yedekleme ve Veri",
+            title: "Veri ve Yedekleme",
             icon: "externaldrive.badge.icloud",
             color: .green,
             items: [
                 GuideItem(name: "Yedekle ve Geri Yükle", summary: "Tüm ayarlarını, okuma geçmişini ve kelime defterini tek bir dosya olarak kaydedip başka bir zaman geri yükleyebilirsin.")
+            ]
+        ),
+        GuideGroup(
+            title: "Bağlantılar, Anahtarlar ve Demo",
+            icon: "key.fill",
+            color: .indigo,
+            items: [
+                GuideItem(name: "Servis Anahtarları ve Kelime Anlamı", summary: "Deepgram ve Gemini anahtarlarını güvenle saklamanı, kelimelerin bağlamsal anlamını otomatik almanı sağlar."),
+                GuideItem(name: "Demo Modu", summary: "Mikrofon kullanmadan okuma akışını ve kelime atlama davranışını denemeni sağlar.")
             ]
         )
     ]
@@ -1591,7 +1921,7 @@ private struct SettingsGuideSubpage: View {
             .padding(.vertical, 14)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("Ayarlar Rehberi")
+        .navigationTitle("Kullanım Rehberi")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

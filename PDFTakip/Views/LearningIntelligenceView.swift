@@ -98,7 +98,7 @@ struct LearningIntelligenceView: View {
                 .padding(.vertical, 12)
             }
             .background(theme.backgroundColor.ignoresSafeArea())
-        .navigationTitle("Learning Intelligence")
+        .navigationTitle("t'Lectio Intelligence")
         .navigationBarTitleDisplayMode(.inline)
     }
 

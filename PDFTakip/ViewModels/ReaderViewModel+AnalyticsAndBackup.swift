@@ -85,21 +85,85 @@ extension ReaderViewModel {
         }
     }
 
+    func hasAPIKey(for engine: STTEngineMode) -> Bool {
+        guard engine.isCloudProvider else { return true }
+        return savedCloudEngineKeys.contains(engine)
+    }
+
     @discardableResult
-    func saveDeepgramKey(_ key: String) -> Bool {
-        let ok = KeychainHelper.saveDeepgramAPIKey(key)
-        hasDeepgramKey = (KeychainHelper.loadDeepgramAPIKey() != nil)
+    func saveAPIKey(_ key: String, for engine: STTEngineMode) -> Bool {
+        guard engine.isCloudProvider else { return false }
+        let ok = KeychainHelper.saveAPIKey(key, for: engine)
+        let exists = (KeychainHelper.loadAPIKey(for: engine) != nil)
+        if exists {
+            savedCloudEngineKeys.insert(engine)
+        } else {
+            savedCloudEngineKeys.remove(engine)
+        }
+        hasDeepgramKey = savedCloudEngineKeys.contains(.deepgramCloud)
+        liveQuotaInfo = nil
+        liveQuotaError = nil
         return ok
     }
 
-    func deleteDeepgramKey() {
-        KeychainHelper.deleteDeepgramAPIKey()
-        hasDeepgramKey = false
-        if settings.sttEngine == .deepgramCloud {
+    func deleteAPIKey(for engine: STTEngineMode) {
+        guard engine.isCloudProvider else { return }
+        KeychainHelper.deleteAPIKey(for: engine)
+        savedCloudEngineKeys.remove(engine)
+        hasDeepgramKey = savedCloudEngineKeys.contains(.deepgramCloud)
+        liveQuotaInfo = nil
+        liveQuotaError = nil
+        if settings.sttEngine == engine {
             var updated = settings
             updated.sttEngine = .appleAnalyzer
             updateSettings(updated)
         }
+    }
+
+    func saveAzureRegion(_ region: String) {
+        KeychainHelper.saveAzureRegion(region)
+        azureRegion = KeychainHelper.loadAzureRegion()
+    }
+
+    func setSpendingLimitUSD(_ limit: Double, for engine: STTEngineMode) {
+        cloudUsageStore.setSpendingLimitUSD(limit, for: engine)
+        cloudUsageTick += 1
+    }
+
+    func resetCloudUsage(for engine: STTEngineMode) {
+        cloudUsageStore.resetUsage(for: engine)
+        cloudUsageTick += 1
+    }
+
+    func refreshLiveQuota(for engine: STTEngineMode) {
+        guard !isFetchingLiveQuota else { return }
+        guard let key = KeychainHelper.loadAPIKey(for: engine), !key.isEmpty else {
+            liveQuotaError = "\(engine.shortDisplayName) için önce API anahtarı kaydet."
+            return
+        }
+        isFetchingLiveQuota = true
+        liveQuotaError = nil
+        Task {
+            let result = await CloudSTTUsageStore.fetchLiveQuota(for: engine, apiKey: key)
+            switch result {
+            case .success(let info):
+                self.liveQuotaInfo = info
+                self.liveQuotaError = nil
+            case .failure(let error):
+                self.liveQuotaInfo = nil
+                self.liveQuotaError = error.localizedDescription
+            }
+            self.isFetchingLiveQuota = false
+        }
+    }
+
+    @discardableResult
+    func saveDeepgramKey(_ key: String) -> Bool {
+        saveAPIKey(key, for: .deepgramCloud)
+    }
+
+    func deleteDeepgramKey() {
+        deleteAPIKey(for: .deepgramCloud)
     }
 
     @discardableResult

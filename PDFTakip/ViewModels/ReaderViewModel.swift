@@ -73,6 +73,12 @@ final class ReaderViewModel {
     var selectedTokenForVocab: WordToken?
     var hasDeepgramKey: Bool = false
     var hasGeminiKey: Bool = false
+    var savedCloudEngineKeys: Set<STTEngineMode> = []
+    var cloudUsageTick: Int = 0
+    var azureRegion: String = KeychainHelper.loadAzureRegion()
+    var liveQuotaInfo: LiveProviderQuotaInfo?
+    var liveQuotaError: String?
+    var isFetchingLiveQuota: Bool = false
     var pendingFailedOCRPages: [Int] = []
     var showManualOCRPageSheet: Bool = false
     var sttTestResult: String?
@@ -81,6 +87,19 @@ final class ReaderViewModel {
     var isNameAlertActive: Bool = false
     var matchedTriggerWord: String?
     var isOffTextSpeechDetected: Bool = false
+    var isAmphitheaterModeEnabled: Bool = false
+
+    private static let amphitheaterModeEnabledKey = "tlectio.amphitheaterMode.enabled"
+    private static let amphitheaterSnapshotKey = "tlectio.amphitheaterMode.previousSettings"
+
+    static let amphitheaterToleranceTuning = SpeechToleranceTuning(
+        letterConfusionEnabled: true,
+        mispronunciationEnabled: true,
+        wordSkipResilienceEnabled: true,
+        maxSkippedWords: 4,
+        strictnessLevel: 0.70,
+        offTextDelaySeconds: 6.0
+    )
 
     // MARK: - Modüler Alt Servisler
     let pipManager = PiPMiniCardManager()
@@ -88,6 +107,7 @@ final class ReaderViewModel {
     let matcher = WordMatcherEngine()
     let persistence = PersistenceStore()
     let learningStore = LearningIntelligenceStore()
+    let cloudUsageStore = CloudSTTUsageStore()
     let speechPipeline = SpeechPipelineCoordinator()
     let simulatorService = ReadingSimulatorService()
     let vocabularyStore: VocabularyStore
@@ -119,10 +139,14 @@ final class ReaderViewModel {
     init() {
         self.vocabularyStore = VocabularyStore(persistence: persistence)
         self.settings = persistence.loadSettings()
+        self.isAmphitheaterModeEnabled = UserDefaults.standard.bool(forKey: Self.amphitheaterModeEnabledKey)
         self.vocabularyItems = vocabularyStore.loadAll()
         self.readingHistory = persistence.loadHistory()
         self.libraryItems = persistence.loadLibrary()
-        self.hasDeepgramKey = (KeychainHelper.loadDeepgramAPIKey() != nil)
+        self.savedCloudEngineKeys = Set(STTEngineMode.allCases.filter {
+            $0.isCloudProvider && KeychainHelper.loadAPIKey(for: $0) != nil
+        })
+        self.hasDeepgramKey = self.savedCloudEngineKeys.contains(.deepgramCloud)
         self.hasGeminiKey = (KeychainHelper.loadGeminiAPIKey() != nil)
         syncIdleTimer()
 
@@ -449,7 +473,7 @@ final class ReaderViewModel {
         }
 
         let didChangePage = (previousPageIndex != nil && newPageIndex != nil && previousPageIndex != newPageIndex)
-        if settings.sttEngine != .deepgramCloud
+        if !settings.sttEngine.isCloudProvider
             && (didChangePage || (settings.sttEngine == .appleSpeech && currentWordIndex % 8 == 0)) {
             pushContextualHints()
         }
@@ -548,6 +572,10 @@ final class ReaderViewModel {
             Task { @MainActor [weak self] in
                 guard let self, (self.isListening || self.isSimulating) else { return }
                 self.stats.elapsedSeconds += 1
+                if self.isListening && self.settings.sttEngine.isCloudProvider {
+                    self.cloudUsageStore.recordListeningSeconds(1.0, for: self.settings.sttEngine)
+                    self.cloudUsageTick += 1
+                }
                 if self.isPiPActive { self.refreshPiPCard() }
             }
         }
@@ -559,6 +587,71 @@ final class ReaderViewModel {
         sessionTimer = nil
     }
 
+
+    /// 900+ kişilik yüksek tavanlı ve yankılı amfiler için çekirdeği değiştirmeden açılıp kapatılabilen özel mod.
+    /// Açıldığında mevcut ses/eşleştirme ayarlarını yedekler; kapatıldığında önceki kişisel ayarları geri yükler.
+    func setAmphitheaterMode(_ enabled: Bool) {
+        guard enabled != isAmphitheaterModeEnabled else { return }
+
+        if enabled {
+            if let snapshot = try? JSONEncoder().encode(settings) {
+                UserDefaults.standard.set(snapshot, forKey: Self.amphitheaterSnapshotKey)
+            }
+            isAmphitheaterModeEnabled = true
+            UserDefaults.standard.set(true, forKey: Self.amphitheaterModeEnabledKey)
+
+            var updated = settings
+            updated.classroomModeEnabled = true
+            updated.classroomSensitivity = .ultraDistant
+            updated.enableHardwareNoiseSuppression = true
+            updated.speechTolerance = .articulatory
+            updated.customTolerance = Self.amphitheaterToleranceTuning
+            updated.wideResyncEnabled = true
+            updated.lookaheadWindowSize = 20
+            updated.keepScreenAwake = true
+            updated.hapticsEnabled = true
+            if hasDeepgramKey {
+                updated.sttEngine = .deepgramCloud
+                updated.deepgramModel = .nova3
+            } else {
+                updated.preferOnDeviceRecognition = true
+            }
+            if hasGeminiKey {
+                updated.geminiTriggerAssistEnabled = true
+            }
+            updateSettings(updated)
+
+            if !updated.parsedTriggerKeywords.isEmpty {
+                requestNotificationPermissionIfNeeded()
+            }
+            if updated.hapticsEnabled {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+        } else {
+            isAmphitheaterModeEnabled = false
+            UserDefaults.standard.set(false, forKey: Self.amphitheaterModeEnabledKey)
+
+            var restored = settings
+            if let data = UserDefaults.standard.data(forKey: Self.amphitheaterSnapshotKey),
+               let prev = try? JSONDecoder().decode(AppSettings.self, from: data) {
+                restored.classroomModeEnabled = prev.classroomModeEnabled
+                restored.classroomSensitivity = prev.classroomSensitivity
+                restored.enableHardwareNoiseSuppression = prev.enableHardwareNoiseSuppression
+                restored.speechTolerance = prev.speechTolerance
+                restored.customTolerance = prev.customTolerance
+                restored.wideResyncEnabled = prev.wideResyncEnabled
+                restored.lookaheadWindowSize = prev.lookaheadWindowSize
+                restored.keepScreenAwake = prev.keepScreenAwake
+                restored.hapticsEnabled = prev.hapticsEnabled
+                restored.sttEngine = prev.sttEngine
+                restored.deepgramModel = prev.deepgramModel
+                restored.preferOnDeviceRecognition = prev.preferOnDeviceRecognition
+                restored.geminiTriggerAssistEnabled = prev.geminiTriggerAssistEnabled
+            }
+            UserDefaults.standard.removeObject(forKey: Self.amphitheaterSnapshotKey)
+            updateSettings(restored)
+        }
+    }
 
     func presentAlert(_ message: String) {
         alertMessage = message

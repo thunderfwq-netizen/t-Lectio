@@ -53,7 +53,7 @@ struct MenuHubSheet: View {
                             .environment(viewModel)
                     } label: {
                         menuRow(
-                            title: "Learning Intelligence",
+                            title: "t'Lectio Intelligence",
                             subtitle: "Akıcılık tahmini, aralıklı tekrar ve öneriler",
                             icon: "brain.head.profile",
                             tint: .teal
