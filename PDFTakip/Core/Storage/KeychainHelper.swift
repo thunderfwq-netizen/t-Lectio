@@ -9,6 +9,9 @@ enum KeychainHelper {
 
     /// Önce mevcut kaydı SecItemUpdate ile günceller; yoksa SecItemAdd ile ekler.
     /// Böylece yazım hatasında eski geçerli anahtar asla silinmez.
+    /// Güvenlik notu: Arka plan ses / PiP WebSocket yeniden bağlantılarının kilitli ekranda
+    /// kesilmemesi için kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly bilinçli seçilmiştir;
+    /// anahtarlar iCloud/yedeklere aktarılmaz (ThisDeviceOnly).
     private static func upsertSecret(_ data: Data, account: String) -> Bool {
         let lookupQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

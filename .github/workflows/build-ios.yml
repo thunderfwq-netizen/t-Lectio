@@ -107,7 +107,7 @@ jobs:
           if [ -z "$XCODEGEN_BIN" ] || [ ! -x "$XCODEGEN_BIN" ]; then
             rm -rf "$XCODEGEN_DIR"
             mkdir -p "$XCODEGEN_DIR"
-            (curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" -o /tmp/xcodegen.zip || curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip)
+            (curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" -o /tmp/xcodegen.zip || curl --proto '=https' --tlsv1.2 -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip)
             unzip -q -o /tmp/xcodegen.zip -d "$XCODEGEN_DIR"
             rm -f /tmp/xcodegen.zip
             XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1)
@@ -275,7 +275,7 @@ jobs:
           if [ -z "$XCODEGEN_BIN" ] || [ ! -x "$XCODEGEN_BIN" ]; then
             rm -rf "$XCODEGEN_DIR"
             mkdir -p "$XCODEGEN_DIR"
-            (curl -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" -o /tmp/xcodegen.zip || curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip)
+            (curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" -o /tmp/xcodegen.zip || curl --proto '=https' --tlsv1.2 -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip)
             unzip -q -o /tmp/xcodegen.zip -d "$XCODEGEN_DIR"
             rm -f /tmp/xcodegen.zip
             XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1)

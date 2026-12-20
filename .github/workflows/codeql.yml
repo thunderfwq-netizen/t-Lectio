@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/xcodegen
-          curl -fsSL --retry 3 --connect-timeout 10 \
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --connect-timeout 10 \
             "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip" \
             -o /tmp/xcodegen.artifactbundle.zip
           unzip -qq -o /tmp/xcodegen.artifactbundle.zip -d /tmp/xcodegen
