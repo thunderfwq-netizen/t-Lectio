@@ -155,7 +155,7 @@ struct StealthDiagnosticsHUD: View {
                 metricRow("KARE", "\(monitor.currentFPS) FPS  (Hitch \(monitor.hitchCount) · Max \(String(format: "%.0fms", monitor.maxFrameMs)))")
                 metricRow("ISI", "\(monitor.thermalLabel)\(monitor.isLowPowerMode ? " · Düşük Güç" : "")")
                 metricRow("MOTOR", "\(shortEngineTag) · \(viewModel.settings.speechTolerance.displayName) · \(viewModel.isListening ? "Canlı" : "Beklemede")")
-                metricRow("HIZ", String(format: "%.2f ms · Güven %%%.0f · Önbellek %d", viewModel.matcher.averageMatchLatencyMs, viewModel.matcher.rollingMatchConfidence * 100.0, viewModel.matcher.cacheHitCount))
+                metricRow("HIZ", String(format: "Eşl %.2f · UI %.2f ms · %%%.0f", viewModel.matcher.averageMatchLatencyMs, viewModel.averagePipelineLatencyMs, viewModel.matcher.rollingMatchConfidence * 100.0))
                 if let doc = viewModel.extractedDoc {
                     metricRow("PDF", "\(doc.pageCount) syf · \(doc.tokens.count) kel · \(doc.sentences.count) cümle · #\(viewModel.currentWordIndex)")
                 }

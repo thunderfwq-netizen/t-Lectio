@@ -98,6 +98,10 @@ jobs:
             exit 1
           fi
           SWIFT_COUNT=$(find PDFTakip -name '*.swift' | wc -l | tr -d ' ')
+          if command -v swiftlint >/dev/null 2>&1; then
+            echo "SwiftLint tavsiye denetimi calistiriliyor..."
+            swiftlint lint --quiet PDFTakip || true
+          fi
           echo "Quality Gate OK: ${SWIFT_COUNT} Swift dosyasi temiz."
 
           # 2. Prebuilt XcodeGen (SettingPresets dahil tam artifactbundle korunur, ~2 sn)
@@ -109,7 +113,7 @@ jobs:
           if [ -z "$XCODEGEN_BIN" ] || [ ! -x "$XCODEGEN_BIN" ]; then
             rm -rf "$XCODEGEN_DIR"
             mkdir -p "$XCODEGEN_DIR"
-            curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip
+            (curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip || curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip)
             unzip -q -o /tmp/xcodegen.zip -d "$XCODEGEN_DIR"
             rm -f /tmp/xcodegen.zip
             XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1)
@@ -236,22 +240,9 @@ jobs:
           print("platform=iOS Simulator,name=iPhone 16")
           ')
 
-          # Push ve PR'da temel regresyon paketi her zaman calisir; manuel/tag kosularinda 20 seviyeli stres dahil tam paket calisir
-          TEST_ARGS=()
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" || "${GITHUB_REF}" == refs/tags/v* ]]; then
-            TEST_SUITE_LABEL="Tam Paket (20 Seviye + Stres)"
-            TEST_ARGS+=("-only-testing:PDFTakipTests")
-          else
-            TEST_SUITE_LABEL="Temel Regresyon Paketi"
-            TEST_ARGS+=(
-              "-only-testing:PDFTakipTests/WordMatcherEngineTests"
-              "-only-testing:PDFTakipTests/DeepgramReconnectTests"
-              "-only-testing:PDFTakipTests/CoreReliabilityTests"
-              "-only-testing:PDFTakipTests/RealTimeTrackingQATests"
-              "-only-testing:PDFTakipTests/CriticalReliabilityAndBackpressureTests"
-              "-only-testing:PDFTakipTests/EkstremAndTransitionTests"
-            )
-          fi
+          # Tum birim test hedefleri (14 test dosyasi) her push, PR ve surumde eksiksiz calisir
+          TEST_SUITE_LABEL="Tam Birim Test Paketi (Tum Hedefler)"
+          TEST_ARGS=("-only-testing:PDFTakipTests")
           echo "test_suite=${TEST_SUITE_LABEL}" >> "$GITHUB_OUTPUT"
 
           rm -rf TestResults.xcresult

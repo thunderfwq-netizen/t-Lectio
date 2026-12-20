@@ -1,6 +1,6 @@
 # t'Lectio (PDFTakip) — Fiziksel Cihaz Test Matrisi, Instruments & İmzalama Kılavuzu
 
-Bu doküman, **t'Lectio (`com.tlectio.app`, iOS 16.0+)** için gerçek fiziksel cihaz doğrulama matrisini, eşzamanlı **Büyük PDF + PiP + Arka Plan** Instruments profilleme komutlarını ve `DEVELOPMENT_TEAM` / cihaz imzalama adımlarını içerir.
+Bu doküman, **t'Lectio (`com.tlectio.app`, iOS 18.0+)** için gerçek fiziksel cihaz doğrulama matrisini, eşzamanlı **Büyük PDF + PiP + Arka Plan** Instruments profilleme komutlarını ve `DEVELOPMENT_TEAM` / cihaz imzalama adımlarını içerir.
 
 > **Önemli Platform Notu:** `project.yml` içinde `TARGETED_DEVICE_FAMILY: "1"` tanımlıdır (iPhone odaklı). iPad cihazlarda uygulama şu an iPhone uyumluluk modunda açılır; tam ekran yerel iPad düzeni istenirse `project.yml` içinde `TARGETED_DEVICE_FAMILY: "1,2"` yapılıp iPad Split View / Slide Over düzeni ayrıca doğrulanmalıdır.
 
@@ -10,7 +10,7 @@ Bu doküman, **t'Lectio (`com.tlectio.app`, iOS 16.0+)** için gerçek fiziksel 
 
 Durum kodları: `GEÇTİ` • `KALDI` • `KISMI` • `Bekliyor (Fiziksel Cihaz)`
 
-| # | Senaryo / Doğrulama Alanı | Otomatik CI / Statik | iPhone iOS 16 | iPhone iOS 17 | iPhone iOS 18 | iPad (iPadOS 16–18) | Kabul Kriteri |
+| # | Senaryo / Doğrulama Alanı | Otomatik CI / Statik | iPhone iOS 18 | iPhone iOS 26 | iPhone iOS 18 | iPad (iPadOS 16–18) | Kabul Kriteri |
 |---|---|---|---|---|---|---|---|
 | 1 | **Soğuk Başlatma & Kütüphane** (Açık tema varsayılan, 0 crash) | GEÇTİ (`XCTest`) | Bekliyor (Fiziksel Cihaz) | Bekliyor (Fiziksel Cihaz) | Bekliyor (Fiziksel Cihaz) | Bekliyor (Fiziksel Cihaz) | İlk ekran < 1.5 sn, bellek < 45 MB |
 | 2 | **Metin Tabanlı PDF İçe Aktarma (100+ sayfa)** | GEÇTİ (Streaming 1 MB SHA-256) | Bekliyor (Fiziksel Cihaz) | Bekliyor (Fiziksel Cihaz) | Bekliyor (Fiziksel Cihaz) | Bekliyor (Fiziksel Cihaz) | UI donmadan tamamlanır, tepe RAM < 150 MB |
@@ -106,3 +106,12 @@ xcodebuild \
 ```
 
 > **Not:** Ücretsiz Apple ID (Personal Team) kullanıyorsanız `com.tlectio.app` başka hesapta kayıtlıysa `PRODUCT_BUNDLE_IDENTIFIER` değerini benzersiz bir kimlikle (ör. `com.<adiniz>.tlectio`) geçersiz kılın ve Xcode → **Signing & Capabilities** sekmesinden `Automatically manage signing` kutusunu işaretleyin.
+
+## Ek Doğrulama Senaryoları (Çoklu Bulut STT & Amfi)
+
+| # | Senaryo | Beklenen Sonuç | iPhone iOS 18 | iPhone iOS 26 |
+|---|---------|----------------|---------------|---------------|
+| 16 | Büyük Amfi Modu (900+ Kişi) | Tek dokunuşla açılır; kapanınca önceki tüm ayarları eksiksiz geri yükler | [ ] | [ ] |
+| 17 | Çoklu Bulut STT & X-Goog-Api-Key | Google Cloud STT anahtarı yalnızca HTTP başlığında gider; tüm 7 bulut motoru fallback destekler | [ ] | [ ] |
+| 18 | Kısmi (Partial) Transkript Koruması | Geçici STT dalgalanmalarında erken sıçrama veya yanlış off-text tetiklenmez | [ ] | [ ] |
+| 19 | Uçtan Uca Gecikme Telemetrisi | Stealth HUD'da Eşleştirme (`Eşl`) ve UI (`UI`) ms değerleri ayrı ayrı gözlemlenir | [ ] | [ ] |

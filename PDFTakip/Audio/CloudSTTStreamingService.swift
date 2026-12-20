@@ -347,13 +347,13 @@ final class CloudSTTStreamingService {
     }
 
     private func sendGoogleCloudChunk(session: URLSession, pcm: Data, apiKey: String, language: SpeechLanguage) {
-        guard let encodedKey = apiKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-              let url = URL(string: "https://speech.googleapis.com/v1/speech:recognize?key=\(encodedKey)") else {
+        guard let url = URL(string: "https://speech.googleapis.com/v1/speech:recognize") else {
             finishChunkRequest()
             return
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        request.setValue(apiKey, forHTTPHeaderField: "X-Goog-Api-Key")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         let payload: [String: Any] = [

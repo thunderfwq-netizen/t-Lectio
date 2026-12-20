@@ -56,6 +56,7 @@ final class WordMatcherEngine {
     private(set) var averageMatchLatencyMs: Double = 0.0
     private(set) var rollingMatchConfidence: Double = 1.0
     private(set) var cacheHitCount: Int = 0
+    private(set) var partialJumpGuardsCount: Int = 0
     private var similarityCache: [String: Double] = [:]
     private static let maxSimilarityCacheEntries = 512
 
@@ -254,10 +255,9 @@ final class WordMatcherEngine {
         source: TranscriptSource = .unknown,
         now: Date = Date()
     ) -> WordMatchUpdate? {
-        _ = isFinal
         _ = source
         let t0 = CFAbsoluteTimeGetCurrent()
-        let result = processTranscriptCore(transcript, now: now)
+        let result = processTranscriptCore(transcript, isFinal: isFinal, now: now)
         let elapsedMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
         lastMatchLatencyMs = elapsedMs
         averageMatchLatencyMs = averageMatchLatencyMs == 0 ? elapsedMs : (0.25 * elapsedMs + 0.75 * averageMatchLatencyMs)
@@ -267,7 +267,7 @@ final class WordMatcherEngine {
         return result
     }
 
-    private func processTranscriptCore(_ transcript: String, now: Date = Date()) -> WordMatchUpdate? {
+    private func processTranscriptCore(_ transcript: String, isFinal: Bool = true, now: Date = Date()) -> WordMatchUpdate? {
         guard !tokens.isEmpty, currentIndex < tokens.count else { return nil }
 
         let spokenWords = TextNormalizer.tokenizeTranscript(transcript, localeIdentifier: localeIdentifier)
@@ -437,18 +437,28 @@ final class WordMatcherEngine {
         }
 
         if let target = bestImmediateTarget {
-            speakerTracker.observeConfirmedMatch(spoken: lastWord, target: tokens[target].normalizedText)
-            return commitAdvance(to: target, matchedSpan: 1, confidence: min(1.0, max(0.70, bestImmediateScore)), now: now)
+            let dist = target - currentIndex
+            // Geçici (partial) transkriptte 2+ kelimelik tekil sıçrama için daha yüksek güven eşiği iste
+            if !isFinal && dist >= 2 && bestImmediateScore < 0.84 {
+                partialJumpGuardsCount += 1
+            } else {
+                speakerTracker.observeConfirmedMatch(spoken: lastWord, target: tokens[target].normalizedText)
+                return commitAdvance(to: target, matchedSpan: 1, confidence: min(1.0, max(0.70, bestImmediateScore)), now: now)
+            }
         }
 
         if let farCandidate = bestFarCandidate {
-            pendingFarJumpIndex = farCandidate
-            pendingFarJumpAge = 0
+            if isFinal {
+                pendingFarJumpIndex = farCandidate
+                pendingFarJumpAge = 0
+            } else {
+                partialJumpGuardsCount += 1
+            }
             rejectedFalseMatchesCount += 1
         }
 
-        // 3. Öncelik (Sınıf / Uzak Ses Kurtarma): ardışık 2-3 anlamlı kelimeyle hızlı resync
-        if wideResyncEnabled && recentSpoken.count >= 2 {
+        // 3. Öncelik (Sınıf / Uzak Ses Kurtarma): geçici (partial) dalgalanmalarda erken sıçramayı önle
+        if isFinal && wideResyncEnabled && recentSpoken.count >= 2 {
             let meaningfulCount = recentSpoken.filter {
                 !TextNormalizer.shortStopWords.contains($0) && $0.count >= 4
             }.count
@@ -467,6 +477,7 @@ final class WordMatcherEngine {
         }
 
         // 4. Öncelik: 5 Saniyelik Ses-Aktif Takılma Kurtarma ve PDF Dışı Konuşma (Off-Text) Tespiti
+        guard isFinal else { return nil }
         return evaluateStallRecoveryOrOffText(recentSpoken: recentSpoken, now: now)
     }
 

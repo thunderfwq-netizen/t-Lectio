@@ -1,0 +1,44 @@
+# t'Lectio iOS — SwiftLint Configuration
+included:
+  - PDFTakip
+  - PDFTakipTests
+  - PDFTakipUITests
+
+excluded:
+  - DerivedData
+  - build
+  - .build
+
+# Mirror CI Quality Gate: strictly forbid force_try and force_cast
+force_try: error
+force_cast: error
+
+# Practical thresholds for SwiftUI + PDFKit + AVFoundation codebase
+line_length:
+  warning: 160
+  error: 240
+  ignores_comments: true
+  ignores_urls: true
+
+type_body_length:
+  warning: 650
+  error: 900
+
+file_length:
+  warning: 800
+  error: 1100
+
+function_body_length:
+  warning: 120
+  error: 220
+
+cyclomatic_complexity:
+  warning: 20
+  error: 35
+
+disabled_rules:
+  - trailing_comma
+  - identifier_name
+  - opening_brace
+  - multiple_closures_with_trailing_closure
+  - large_tuple

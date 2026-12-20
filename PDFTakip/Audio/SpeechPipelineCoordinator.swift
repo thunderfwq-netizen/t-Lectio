@@ -17,7 +17,7 @@ final class SpeechPipelineCoordinator {
     private var startTask: Task<Void, Never>?
     private var fallbackTask: Task<Void, Never>?
 
-    var onTranscript: ((String) -> Void)?
+    var onTranscript: ((String, Bool) -> Void)?
     var onStatusChange: ((String) -> Void)?
     var onAudioLevel: ((Float) -> Void)?
     var onSessionRotated: (() -> Void)?
@@ -209,9 +209,9 @@ final class SpeechPipelineCoordinator {
     private func startWithSpeechAnalyzer(settings: AppSettings, expectedGeneration: UInt64) async -> Bool {
         let started = await appleAnalyzerSTT.startIfSupported(
             language: settings.speechLanguage,
-            onTranscript: { [weak self] transcript, _ in
+            onTranscript: { [weak self] transcript, isFinal in
                 Task { @MainActor [weak self] in
-                    self?.onTranscript?(transcript)
+                    self?.onTranscript?(transcript, isFinal)
                 }
             },
             onStatusChange: { [weak self] status in
@@ -253,9 +253,9 @@ final class SpeechPipelineCoordinator {
                         self.onStatusChange?("Kesinti bitti — SpeechAnalyzer yeniden bağlanıyor...")
                         let restarted = await self.appleAnalyzerSTT.startIfSupported(
                             language: settings.speechLanguage,
-                            onTranscript: { [weak self] transcript, _ in
+                            onTranscript: { [weak self] transcript, isFinal in
                                 Task { @MainActor [weak self] in
-                                    self?.onTranscript?(transcript)
+                                    self?.onTranscript?(transcript, isFinal)
                                 }
                             },
                             onStatusChange: { [weak self] status in
@@ -297,9 +297,9 @@ final class SpeechPipelineCoordinator {
         appleSTT.start(
             language: settings.speechLanguage,
             preferOnDevice: settings.preferOnDeviceRecognition,
-            onTranscript: { [weak self] transcript, _ in
+            onTranscript: { [weak self] transcript, isFinal in
                 Task { @MainActor [weak self] in
-                    self?.onTranscript?(transcript)
+                    self?.onTranscript?(transcript, isFinal)
                 }
             },
             onSessionRotated: { [weak self] in
@@ -365,9 +365,9 @@ final class SpeechPipelineCoordinator {
             language: settings.speechLanguage,
             model: settings.deepgramModel,
             keyterms: keyterms,
-            onTranscript: { [weak self] transcript, _ in
+            onTranscript: { [weak self] transcript, isFinal in
                 Task { @MainActor [weak self] in
-                    self?.onTranscript?(transcript)
+                    self?.onTranscript?(transcript, isFinal)
                 }
             },
             onStatusChange: { [weak self] status in
@@ -440,9 +440,9 @@ final class SpeechPipelineCoordinator {
             apiKey: apiKey,
             region: region,
             language: settings.speechLanguage,
-            onTranscript: { [weak self] transcript, _ in
+            onTranscript: { [weak self] transcript, isFinal in
                 Task { @MainActor [weak self] in
-                    self?.onTranscript?(transcript)
+                    self?.onTranscript?(transcript, isFinal)
                 }
             },
             onStatusChange: { [weak self] status in

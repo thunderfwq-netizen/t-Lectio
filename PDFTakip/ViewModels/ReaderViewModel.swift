@@ -88,6 +88,8 @@ final class ReaderViewModel {
     var matchedTriggerWord: String?
     var isOffTextSpeechDetected: Bool = false
     var isAmphitheaterModeEnabled: Bool = false
+    var lastPipelineLatencyMs: Double = 0.0
+    var averagePipelineLatencyMs: Double = 0.0
 
     private static let amphitheaterModeEnabledKey = "tlectio.amphitheaterMode.enabled"
     private static let amphitheaterSnapshotKey = "tlectio.amphitheaterMode.previousSettings"
@@ -199,8 +201,8 @@ final class ReaderViewModel {
 
     // MARK: - Alt Modül Bağlantıları
     private func configureSpeechPipeline() {
-        speechPipeline.onTranscript = { [weak self] transcript in
-            self?.handleIncomingTranscript(transcript)
+        speechPipeline.onTranscript = { [weak self] transcript, isFinal in
+            self?.handleIncomingTranscript(transcript, isFinal: isFinal)
         }
         speechPipeline.onStatusChange = { [weak self] status in
             self?.transientBannerResetWorkItem?.cancel()
@@ -385,7 +387,8 @@ final class ReaderViewModel {
 
 
     // MARK: - Kelime Eşleştirme
-    private func handleIncomingTranscript(_ transcript: String) {
+    private func handleIncomingTranscript(_ transcript: String, isFinal: Bool = true) {
+        let pipelineStart = CFAbsoluteTimeGetCurrent()
         guard extractedDoc != nil else { return }
         if Date() < jumpCooldownUntil {
             checkTriggerKeywords(in: transcript, didMatchPDF: false)
@@ -393,7 +396,7 @@ final class ReaderViewModel {
         }
         stats.lastTranscriptPreview = String(transcript.suffix(56))
         let wasOffText = isOffTextSpeechDetected
-        guard let update = matcher.processTranscript(transcript) else {
+        guard let update = matcher.processTranscript(transcript, isFinal: isFinal) else {
             let nowOffText = (matcher.trackingState == .offTextSpeech)
             if nowOffText != isOffTextSpeechDetected {
                 isOffTextSpeechDetected = nowOffText
@@ -428,6 +431,9 @@ final class ReaderViewModel {
         if pipManager.isPiPActive {
             refreshPiPCard()
         }
+        let pipelineMs = (CFAbsoluteTimeGetCurrent() - pipelineStart) * 1000.0
+        lastPipelineLatencyMs = pipelineMs
+        averagePipelineLatencyMs = averagePipelineLatencyMs == 0 ? pipelineMs : (0.25 * pipelineMs + 0.75 * averagePipelineLatencyMs)
 
         let now = Date()
         let newPageIndex = extractedDoc?.tokens[safe: update.newWordIndex]?.pageIndex
