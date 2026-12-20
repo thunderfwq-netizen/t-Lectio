@@ -127,6 +127,7 @@ struct FocusReaderView: View {
     let lineSpacing: Double
     let dimPastWords: Bool
     var spotlightFlashToken: Int = 0
+    var bottomContentInset: CGFloat = 140
     let onTapWord: (Int) -> Void
     let onLongPressWord: (WordToken) -> Void
 
@@ -177,7 +178,8 @@ struct FocusReaderView: View {
                     }
                 }
                 .padding(.horizontal, 18)
-                .padding(.vertical, 24)
+                .padding(.top, 20)
+                .padding(.bottom, bottomContentInset)
             }
             .background(theme.backgroundColor)
             .simultaneousGesture(
@@ -221,7 +223,7 @@ struct FocusReaderView: View {
                             .shadow(color: .black.opacity(0.22), radius: 6, y: 3)
                     }
                     .padding(.trailing, 16)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, max(16, bottomContentInset - 8))
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             }

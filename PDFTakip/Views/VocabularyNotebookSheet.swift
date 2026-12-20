@@ -16,7 +16,7 @@ struct VocabularyNotebookSheet: View {
                 notebookContent
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Kapat") { dismiss() }
+                            Button("Bitti") { dismiss() }
                         }
                     }
             }
@@ -32,7 +32,7 @@ struct VocabularyNotebookSheet: View {
                         .foregroundStyle(.secondary)
                     Text("Kelime Defteriniz Boş")
                         .font(.headline)
-                    Text("Odak görünümünde bir kelimeye uzun basarak veya alt çubuktaki AI düğmesiyle kelimeleri notlarıyla buraya kaydedebilirsiniz.")
+                    Text("Odak görünümünde bir kelimeye uzun basarak veya alt çubuktaki açıklama düğmesiyle kelimeleri notlarıyla buraya kaydedebilirsiniz.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -55,9 +55,13 @@ struct VocabularyNotebookSheet: View {
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
                                     Spacer(minLength: 8)
-                                    Text("S. \(item.pageNumber)")
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(.secondary)
+                                    Text("Sayfa \(item.pageNumber)")
+                                        .font(.caption.weight(.semibold).monospacedDigit())
+                                        .foregroundStyle(Color.accentColor)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.accentColor.opacity(0.12), in: Capsule())
                                 }
 
                                 Text(shortMeaningPreview(for: item))
@@ -372,7 +376,7 @@ struct AddVocabularyNoteSheet: View {
                             .fill(Color.primary.opacity(0.06))
                     )
 
-                Text("YAPAY ZEKÂ AÇIKLAMASI")
+                Text("BAĞLAMSAL AÇIKLAMA")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(.secondary)
                     .tracking(0.8)

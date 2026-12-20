@@ -30,6 +30,7 @@ struct PDFKitContainerView: UIViewRepresentable {
     var autoScrollSmoothness: AutoScrollSmoothness = .balanced
     var zoomCommand: PDFZoomCommand? = nil
     var spotlightFlashToken: Int = 0
+    var bottomContentInset: CGFloat = 140
     let onTapWordIndex: (Int) -> Void
     let onManualPageChanged: (Int) -> Void
     var onZoomPercentChanged: ((Int) -> Void)? = nil
@@ -69,6 +70,7 @@ struct PDFKitContainerView: UIViewRepresentable {
                 pdfView.scaleFactor = fitScale
                 pdfView.autoScales = false
             }
+            context.coordinator.applyBottomContentInset(bottomContentInset, in: pdfView)
             context.coordinator.reportZoomPercentIfNeeded(for: pdfView)
             context.coordinator.updateHighlight(in: pdfView, wordIndex: initialIndex, color: initialColor, forceScroll: true)
         }
@@ -81,6 +83,7 @@ struct PDFKitContainerView: UIViewRepresentable {
         let wasTracking = context.coordinator.wasTrackingActive
         context.coordinator.parent = self
         context.coordinator.wasTrackingActive = isTrackingActive
+        context.coordinator.applyBottomContentInset(bottomContentInset, in: pdfView)
 
         if pdfView.document !== pdfDocument {
             context.coordinator.clearExistingHighlight()
@@ -162,6 +165,19 @@ struct PDFKitContainerView: UIViewRepresentable {
         private var initialAlignmentWorkItem: DispatchWorkItem?
         private var zoomReportWorkItem: DispatchWorkItem?
         private weak var cachedScrollView: UIScrollView?
+        private var lastAppliedBottomInset: CGFloat = -1
+
+        func applyBottomContentInset(_ bottomInset: CGFloat, in pdfView: PDFView) {
+            guard abs(bottomInset - lastAppliedBottomInset) >= 1 else { return }
+            guard let sv = findScrollView(in: pdfView) else { return }
+            lastAppliedBottomInset = bottomInset
+            var inset = sv.contentInset
+            inset.bottom = bottomInset
+            sv.contentInset = inset
+            var indicatorInset = sv.verticalScrollIndicatorInsets
+            indicatorInset.bottom = bottomInset
+            sv.verticalScrollIndicatorInsets = indicatorInset
+        }
 
         init(parent: PDFKitContainerView) {
             self.parent = parent
