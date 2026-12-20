@@ -1,10 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/hero-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./.github/assets/hero-light.png">
-  <img alt="t'Lectio — Gerçek Zamanlı Sesle PDF Takip Asistanı" src="./.github/assets/hero-dark.png" width="100%">
-</picture>
+<img alt="t'Lectio — Gerçek Zamanlı Sesle PDF Takip Asistanı" src=".github/assets/hero-dark.png" width="100%">
 
 <br/>
 <br/>
