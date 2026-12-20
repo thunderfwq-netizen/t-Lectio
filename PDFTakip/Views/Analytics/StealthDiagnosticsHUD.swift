@@ -9,6 +9,7 @@ struct StealthDiagnosticsHUD: View {
 
     @State private var isExpanded = false
     @State private var copiedConfirmation = false
+    @State private var showBenchmarkSheet = false
     @State private var dragOffset: CGSize = .zero
     @State private var committedOffset: CGSize = .zero
     @AppStorage("tlectio.hud.scale") private var hudScale: Double = 1.0
@@ -69,6 +70,9 @@ struct StealthDiagnosticsHUD: View {
         }
         .onDisappear {
             monitor.setEnabled(false)
+        }
+        .sheet(isPresented: $showBenchmarkSheet) {
+            StealthDeviceBenchmarkSheet(viewModel: viewModel, monitor: monitor)
         }
     }
 
@@ -216,6 +220,19 @@ struct StealthDiagnosticsHUD: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(Color.accentColor.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    triggerHaptic(.light)
+                    showBenchmarkSheet = true
+                } label: {
+                    Text("Testler")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.purple)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.purple.opacity(0.14), in: Capsule())
                 }
                 .buttonStyle(.plain)
 

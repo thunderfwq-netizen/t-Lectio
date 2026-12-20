@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var zoomCommandSeq: Int = 0
     @State private var currentZoomPercent: Int = 100
     @State private var isZoomMenuExpanded: Bool = false
+    @State private var showPageSidebar: Bool = false
 
     var body: some View {
         @Bindable var bindableVM = viewModel
@@ -131,7 +132,10 @@ struct ContentView: View {
                 } message: {
                     Text(viewModel.alertMessage ?? "")
                 }
-                .onChange(of: viewModel.viewMode) { _, _ in
+                .onChange(of: viewModel.viewMode) { _, newMode in
+                    if newMode != .pdf && showPageSidebar {
+                        showPageSidebar = false
+                    }
                     viewModel.syncCurrentWordForModeSwitch()
                 }
                 .onChange(of: scenePhase) { _, newPhase in
@@ -150,7 +154,76 @@ struct ContentView: View {
         ZStack(alignment: .bottom) {
             readerContentArea
 
-            if viewModel.extractedDoc != nil && viewModel.viewMode == .pdf {
+            if let doc = viewModel.extractedDoc, let pdf = viewModel.pdfDocument, viewModel.viewMode == .pdf {
+                if !showPageSidebar {
+                    Button {
+                        if viewModel.settings.hapticsEnabled {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+                            showPageSidebar = true
+                        }
+                    } label: {
+                        Image(systemName: "sidebar.left")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 38, height: 38)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.7))
+                            .shadow(color: .black.opacity(0.16), radius: 6, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("pageThumbnailSidebarButton")
+                    .accessibilityLabel("Sayfa önizleme şeridini aç")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.leading, 12)
+                    .padding(.top, 12)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
+
+                if showPageSidebar {
+                    HStack(spacing: 0) {
+                        PDFPageThumbnailSidebarView(
+                            pdfDocument: pdf,
+                            documentID: doc.documentID,
+                            pageCount: doc.pageCount,
+                            currentPageIndex: viewModel.activeToken?.pageIndex ?? 0,
+                            onSelectPage: { pageIdx in
+                                if viewModel.settings.hapticsEnabled {
+                                    UISelectionFeedbackGenerator().selectionChanged()
+                                }
+                                if let firstTok = doc.tokensByPage[pageIdx]?.first {
+                                    viewModel.jumpToWord(index: firstTok.index, announce: true)
+                                } else if let fallbackTok = doc.tokens.first(where: { $0.pageIndex >= pageIdx }) ?? doc.tokens.last {
+                                    viewModel.jumpToWord(index: fallbackTok.index, announce: true)
+                                }
+                            },
+                            onOpenPageSearch: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                    showPageSidebar = false
+                                }
+                                activeLocalSheet = .pageJump
+                            },
+                            onClose: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                    showPageSidebar = false
+                                }
+                            }
+                        )
+
+                        Color.black.opacity(0.001)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                    showPageSidebar = false
+                                }
+                            }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .zIndex(5)
+                }
+
                 floatingZoomCapsule
             }
 
