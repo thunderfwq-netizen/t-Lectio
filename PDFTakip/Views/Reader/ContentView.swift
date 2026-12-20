@@ -532,6 +532,18 @@ struct ContentView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 32)
 
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.shield.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.green)
+                Text("Apple Cihaz İçi ile Anında Başla · API Anahtarı Gerekmez")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(viewModel.settings.theme.secondaryTextColor)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.primary.opacity(0.06), in: Capsule())
+
             VStack(spacing: 10) {
                 Button {
                     showFileImporter = true

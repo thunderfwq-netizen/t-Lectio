@@ -36,11 +36,14 @@
 > [!TIP]
 > **Get started offline with zero setup:** `t'Lectio` works directly without any API keys, thanks to Apple’s on-device speech recognition and the built-in iOS dictionary. When you need cloud-based accuracy or AI-powered word definitions, you can securely add the key for your chosen engine with a single tap right from within the app.
 
+
+> **UI & Speech Languages:** The app interface is currently in **Turkish**; live speech recognition and PDF word tracking support **7 languages** (TR, EN, DE, FR, ES, IT, AR).
+
 ## 🎯 Why t'Lectio?
 
 Designed to help you keep up with the speaker in lectures, 900+-seat auditoriums, seminars, or while reading long PDFs; to find the line you left off when you take your eyes off the text; and to ensure you don’t miss your turn when it comes:
 
-- **Millisecond-level visual tracking:** A custom `CALayer` highlight layer running on `PDFKit` with zero annotation overhead and 3-second manual scroll protection.
+- **Low-latency visual tracking:** A custom `CALayer` highlight layer running on `PDFKit` with zero annotation overhead and 3-second manual scroll protection.
 - **Resistant to off-text speech:** It doesn’t lose track when the speaker steps outside the PDF to make a comment; it waits and automatically locks back onto the text when the speaker returns.
 - **Large Auditorium Mode (900+ People):** A special mode that can be turned on and off with a single button; it activates distant voice detection, echo suppression, extensive phonetic recovery, and a powerful 4-pulse trigger alert, and restores your personal settings when turned off.
 - **Full support even for scanned PDFs:** Makes documents without a text layer instantly searchable using the **Vision OCR** engine, which is sensitive to thermal and battery conditions.
@@ -134,7 +137,7 @@ flowchart LR
 | **Speechmatics (Linden/Melia)** | Real-time WebSocket (EU) | $100 one-time credit (~330–500 hours) | Strong accuracy in accented speech and noisy environments |
 | **AssemblyAI (3.7 Realtime)** | Real-time WebSocket | $50 one-time credit (~166 hours) | Quick setup without requiring a credit card |
 | **Google Cloud STT** | Live audio streaming | 60 min/month + $300 for new accounts (~312 hours) | Wide language support and Google Cloud integration |
-| **Gladia (EU Server)** | Live V2 WebSocket (EU) | €50 free credit (~73–130 hours) | European server and seamless multilingual support |
+| **Gladia (EU Server)** | Live V2 WebSocket (EU) | €50 free credit (~73–130 hours) | European server and multilingual support |
 | **Azure AI Speech** | Live audio streaming (Region selectable) | 5 hours free per month (F0 plan) | Free quota renewed every month |
 | **ElevenLabs Scribe** | Real-time WebSocket | 10,000 credits per month (~25–30 min/month) | One-tap live credit check within the app |
 
@@ -210,8 +213,8 @@ PDFTakip/
 
 ```bash
 # 1. Clone the repository
-git clone <repo-url>
-cd PDFTakip
+git clone https://github.com/thunderfwq-netizen/t-Lectio.git
+cd t-Lectio
 
 # 2. Create the Xcode project
 xcodegen generate

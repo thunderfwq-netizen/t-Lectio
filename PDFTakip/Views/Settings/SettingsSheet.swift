@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Kategorize edilmiş, sade ve görsel önizlemeli iOS Ayarlar ekranı.
+/// Kategorize edilmiş, mantıklı sıralanmış ve görsel önizlemeli iOS Ayarlar ekranı.
 struct SettingsSheet: View {
     @Environment(ReaderViewModel.self) private var viewModel
     @Environment(\.dismiss) private var dismiss
@@ -11,6 +11,15 @@ struct SettingsSheet: View {
     @State private var draftSettings: AppSettings = AppSettings()
     @State private var secretTapCount: Int = 0
     @State private var lastSecretTapTime: Date = .distantPast
+    @State private var showAmphitheaterCloudAlert: Bool = false
+
+    private var amphitheaterCloudDisclosureMessage: String {
+        var targets: [String] = []
+        if viewModel.hasDeepgramKey { targets.append("Deepgram bulut ses motoruna") }
+        if viewModel.hasGeminiKey { targets.append("Gemini sıra uyarısı analizine") }
+        let targetText = targets.joined(separator: " ve ")
+        return "Büyük Amfi Modu açıldığında kayıtlı API anahtarınız bulunduğu için canlı ses/metin akışı \(targetText) yönlendirilecektir. Onaylıyor musunuz?"
+    }
 
     var body: some View {
         if isEmbedded {
@@ -31,17 +40,32 @@ struct SettingsSheet: View {
     private var settingsForm: some View {
         Form {
             Section {
-                NavigationLink {
-                    AppearanceAndThemeSettingsSubpage(draftSettings: $draftSettings)
-                } label: {
+                Toggle(isOn: Binding(
+                    get: { viewModel.isAmphitheaterModeEnabled },
+                    set: { enabled in
+                        if enabled && (viewModel.hasDeepgramKey || viewModel.hasGeminiKey) {
+                            showAmphitheaterCloudAlert = true
+                        } else {
+                            viewModel.setAmphitheaterMode(enabled)
+                            draftSettings = viewModel.settings
+                        }
+                    }
+                )) {
                     SettingsNavRow(
-                        title: "Görünüm, Tema ve Özelleştirme",
-                        subtitle: appearanceSummarySubtitle,
-                        systemImage: "paintpalette.fill",
-                        color: .purple
+                        title: "Büyük Amfi Modu (900+ Kişi)",
+                        subtitle: viewModel.isAmphitheaterModeEnabled
+                            ? "Aktif · Kapatınca önceki ayarların geri gelir"
+                            : "Yankılı ve kalabalık salonlar için özel profil",
+                        systemImage: "building.columns.fill",
+                        color: .indigo
                     )
                 }
+                .tint(.indigo)
+            } header: {
+                Text("Hızlı Mod")
+            }
 
+            Section {
                 NavigationLink {
                     AudioAndAccessibilitySettingsSubpage(draftSettings: $draftSettings)
                         .environment(viewModel)
@@ -77,44 +101,25 @@ struct SettingsSheet: View {
                     )
                 }
             } header: {
-                Text("Okuma ve Kişiselleştirme")
-            }
-
-            Section {
-                Toggle(isOn: Binding(
-                    get: { viewModel.isAmphitheaterModeEnabled },
-                    set: { enabled in
-                        viewModel.setAmphitheaterMode(enabled)
-                        draftSettings = viewModel.settings
-                    }
-                )) {
-                    SettingsNavRow(
-                        title: "Büyük Amfi Modu (900+ Kişi)",
-                        subtitle: viewModel.isAmphitheaterModeEnabled
-                            ? "Özel mod aktif · Kapatınca önceki ayarların geri gelir"
-                            : "Yankılı ve kalabalık salonlar için özel profil",
-                        systemImage: "building.columns.fill",
-                        color: .indigo
-                    )
-                }
-                .tint(.indigo)
-            } header: {
-                Text("Özel Mod")
+                Text("Ses ve Okuma Takibi")
             }
 
             Section {
                 NavigationLink {
-                    BackupSettingsSubpage(draftSettings: $draftSettings)
-                        .environment(viewModel)
+                    AppearanceAndThemeSettingsSubpage(draftSettings: $draftSettings)
                 } label: {
                     SettingsNavRow(
-                        title: "Veri ve Yedekleme",
-                        subtitle: "Verileri dışa ve içe aktar",
-                        systemImage: "externaldrive.badge.icloud",
-                        color: .green
+                        title: "Görünüm, Tema ve Özelleştirme",
+                        subtitle: appearanceSummarySubtitle,
+                        systemImage: "paintpalette.fill",
+                        color: .purple
                     )
                 }
+            } header: {
+                Text("Görünüm ve Kişiselleştirme")
+            }
 
+            Section {
                 NavigationLink {
                     APIsAndDemoSettingsSubpage(draftSettings: $draftSettings)
                         .environment(viewModel)
@@ -124,6 +129,18 @@ struct SettingsSheet: View {
                         subtitle: apiSummarySubtitle,
                         systemImage: "key.fill",
                         color: .indigo
+                    )
+                }
+
+                NavigationLink {
+                    BackupSettingsSubpage(draftSettings: $draftSettings)
+                        .environment(viewModel)
+                } label: {
+                    SettingsNavRow(
+                        title: "Veri ve Yedekleme",
+                        subtitle: "Verileri dışa ve içe aktar",
+                        systemImage: "externaldrive.badge.icloud",
+                        color: .green
                     )
                 }
 
@@ -138,7 +155,7 @@ struct SettingsSheet: View {
                     )
                 }
             } header: {
-                Text("Yönetim ve Yardım")
+                Text("Bağlantılar, Veri ve Yardım")
             } footer: {
                 HStack {
                     Spacer()
@@ -171,6 +188,15 @@ struct SettingsSheet: View {
         .formStyle(.grouped)
         .navigationTitle("Ayarlar")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Bulut Veri Aktarımı Onayı", isPresented: $showAmphitheaterCloudAlert) {
+            Button("Onayla ve Aç") {
+                viewModel.setAmphitheaterMode(true)
+                draftSettings = viewModel.settings
+            }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text(amphitheaterCloudDisclosureMessage)
+        }
         .onAppear {
             draftSettings = viewModel.settings
         }

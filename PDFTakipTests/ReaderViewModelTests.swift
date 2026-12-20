@@ -47,4 +47,31 @@ final class ReaderViewModelTests: XCTestCase {
         let decoded = try JSONDecoder().decode(AppBackupPayload.self, from: doc.data)
         XCTAssertEqual(decoded.version, 1)
     }
+
+    func testTurnAlertVocativeAndSofteningMatching() {
+        XCTAssertEqual(
+            ReaderViewModel.findTriggeredKeyword(in: "şimdi ahmetcim sen devam et", keywords: ["Ahmet"], localeIdentifier: "tr_TR"),
+            "Ahmet"
+        )
+        XCTAssertEqual(
+            ReaderViewModel.findTriggeredKeyword(in: "sıradaki paragraf burağa geçsin", keywords: ["Burak"], localeIdentifier: "tr_TR"),
+            "Burak"
+        )
+    }
+
+    func testTurnAlertSplitNameAndMultiWordTriggers() {
+        XCTAssertEqual(
+            ReaderViewModel.findTriggeredKeyword(in: "gök tuğ buradan okur musun", keywords: ["Göktuğ"], localeIdentifier: "tr_TR"),
+            "Göktuğ"
+        )
+        XCTAssertEqual(
+            ReaderViewModel.findTriggeredKeyword(in: "evet şimdi sıra sende", keywords: ["sıra sende"], localeIdentifier: "tr_TR"),
+            "sıra sende"
+        )
+    }
+
+    func testClassroomCalloutCueDetection() {
+        XCTAssertTrue(ReaderViewModel.containsClassroomCalloutCue(in: "sıradaki arkadaş okusun lütfen", localeIdentifier: "tr_TR"))
+        XCTAssertFalse(ReaderViewModel.containsClassroomCalloutCue(in: "fotosentez kloroplast içinde gerçekleşir", localeIdentifier: "tr_TR"))
+    }
 }

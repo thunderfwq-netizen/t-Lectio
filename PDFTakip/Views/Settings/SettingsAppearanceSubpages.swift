@@ -8,7 +8,7 @@ struct AppearanceAndThemeSettingsSubpage: View {
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         SettingsRowLabel("Okuma Teması", systemImage: "doc.richtext.fill", color: .purple)
                         Spacer()
@@ -20,7 +20,7 @@ struct AppearanceAndThemeSettingsSubpage: View {
                             .background(Capsule().fill(Color.accentColor.opacity(0.12)))
                     }
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         ForEach([ReaderTheme.light, .sepia, .dark], id: \.self) { theme in
                             ReaderThemePreviewCard(
                                 theme: theme,
@@ -37,9 +37,9 @@ struct AppearanceAndThemeSettingsSubpage: View {
                         }
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 2)
 
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         SettingsRowLabel("Kütüphane Teması", systemImage: "books.vertical.fill", color: .brown)
                         Spacer()
@@ -51,7 +51,7 @@ struct AppearanceAndThemeSettingsSubpage: View {
                             .background(Capsule().fill(Color.accentColor.opacity(0.12)))
                     }
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         ForEach([LibraryThemeMode.light, .sepia, .dark], id: \.self) { mode in
                             LibraryThemePreviewCard(
                                 mode: mode,
@@ -67,7 +67,7 @@ struct AppearanceAndThemeSettingsSubpage: View {
                         }
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 2)
             } header: {
                 Text("Tema Stüdyosu")
             } footer: {
@@ -341,7 +341,7 @@ struct ReaderThemePreviewCard: View {
                         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                             .fill(inkColor.opacity(0.26))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 3.2)
+                            .frame(height: 2.4)
 
                         HStack(spacing: 3) {
                             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
@@ -355,7 +355,7 @@ struct ReaderThemePreviewCard: View {
                             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                                 .fill(inkColor.opacity(0.26))
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 3.2)
+                                .frame(height: 2.4)
                         }
 
                         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
@@ -515,7 +515,7 @@ struct LibraryThemePreviewCard: View {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(accent.opacity(0.78))
                 .frame(maxWidth: .infinity)
-                .frame(height: 11)
+                .frame(height: 8)
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                 .fill(inkColor.opacity(0.32))
                 .frame(maxWidth: .infinity)

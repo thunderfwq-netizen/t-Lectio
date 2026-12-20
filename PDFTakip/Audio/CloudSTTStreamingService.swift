@@ -250,7 +250,7 @@ final class CloudSTTStreamingService {
                 return
             }
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                self.handleDisconnect("Gladia API anahtarı reddedildi (HTTP \(http.statusCode)).")
+                self.handleDisconnect(Self.friendlyHTTPError(provider: "Gladia", statusCode: http.statusCode))
                 return
             }
             guard let data,
@@ -376,7 +376,7 @@ final class CloudSTTStreamingService {
                 return
             }
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                self.handleDisconnect("Google Cloud STT anahtarı reddedildi (HTTP \(http.statusCode)).")
+                self.handleDisconnect(Self.friendlyHTTPError(provider: "Google Cloud STT", statusCode: http.statusCode))
                 return
             }
             guard let data,
@@ -415,7 +415,7 @@ final class CloudSTTStreamingService {
                 return
             }
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                self.handleDisconnect("Azure AI Speech anahtarı veya bölge hatalı (HTTP \(http.statusCode)).")
+                self.handleDisconnect(Self.friendlyHTTPError(provider: "Azure AI Speech", statusCode: http.statusCode))
                 return
             }
             guard let data,
@@ -611,5 +611,18 @@ final class CloudSTTStreamingService {
         header.append(withUnsafeBytes(of: dataSize.littleEndian) { Data($0) })
         header.append(pcmData)
         return header
+    }
+
+    private static func friendlyHTTPError(provider: String, statusCode: Int) -> String {
+        switch statusCode {
+        case 401, 403:
+            return "\(provider) API anahtarı geçersiz veya yetkisiz (HTTP \(statusCode)). Ayarlar > Bağlantılar bölümünden anahtarınızı kontrol edin."
+        case 429:
+            return "\(provider) ücretsiz kota veya hız sınırına ulaşıldı (HTTP 429). Dilerseniz Apple Cihaz İçi motora geçebilirsiniz."
+        case 500...599:
+            return "\(provider) sunucusunda geçici bir sorun var (HTTP \(statusCode)). Yedek Apple motoruna geçiliyor."
+        default:
+            return "\(provider) bağlantısı kurulamadı (HTTP \(statusCode)). İnternet bağlantınızı ve ayarlarınızı kontrol edin."
+        }
     }
 }

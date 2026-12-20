@@ -36,11 +36,14 @@
 > [!TIP]
 > **Empieza sin conexión y sin necesidad de instalación:** `t'Lectio` funciona directamente sin necesidad de ninguna clave API gracias al reconocimiento de voz integrado en los dispositivos Apple y al diccionario incorporado de iOS. Cuando necesites precisión en la nube o una explicación de palabras mediante inteligencia artificial, puedes añadir de forma segura la clave del motor que elijas desde la propia aplicación con un solo toque.
 
+
+> **Idioma de la Interfaz y Voz:** La interfaz de la app está actualmente en **turco**; el reconocimiento de voz en vivo y el seguimiento de PDF admiten **7 idiomas** (TR, EN, DE, FR, ES, IT, AR).
+
 ## 🎯 ¿Por qué t'Lectio?
 
 Está diseñado para seguir al ponente en clases, en aulas con más de 900 personas, en seminarios o durante largas lecturas de PDF; para volver a encontrar la línea en la que te quedaste cuando apartas la vista del texto y para no perderte tu turno cuando te llegue:
 
-- **Seguimiento visual a nivel de milisegundos:** capa de resaltado `CALayer` personalizada que funciona sobre `PDFKit` sin carga de anotaciones y con protección contra el desplazamiento manual de 3 segundos.
+- **Seguimiento visual de baja latencia:** capa de resaltado `CALayer` personalizada que funciona sobre `PDFKit` sin carga de anotaciones y con protección contra el desplazamiento manual de 3 segundos.
 - **Resistente al discurso fuera del texto:** cuando el ponente sale del PDF para hacer una explicación, el seguimiento no se interrumpe, espera y se bloquea automáticamente al volver al texto.
 - **Modo «Gran Auditorio» (más de 900 personas):** modo especial que se activa y desactiva con un solo botón; activa la detección de voz a distancia, la supresión de eco, la recuperación fonética ampliada y una potente alerta de activación de 4 pulsos; al desactivarlo, restaura tus ajustes personales.
 - **Compatibilidad total incluso con PDF escaneados:** permite buscar al instante en documentos sin capa de texto gracias al motor **Vision OCR**, sensible a la temperatura y al estado de la batería.
@@ -210,8 +213,8 @@ PDFTakip/
 
 ```bash
 # 1. Clona el repositorio
-git clone <repo-url>
-cd PDFTakip
+git clone https://github.com/thunderfwq-netizen/t-Lectio.git
+cd t-Lectio
 
 # 2. Crea el proyecto de Xcode
 xcodegen generate

@@ -6,13 +6,32 @@ import UserNotifications
 struct AudioAndAccessibilitySettingsSubpage: View {
     @Environment(ReaderViewModel.self) private var viewModel
     @Binding var draftSettings: AppSettings
+    @State private var pendingCloudEngine: STTEngineMode?
+    @State private var showAmphitheaterCloudAlert: Bool = false
 
     private var amphitheaterModeBinding: Binding<Bool> {
         Binding(
             get: { viewModel.isAmphitheaterModeEnabled },
             set: { enabled in
-                viewModel.setAmphitheaterMode(enabled)
-                draftSettings = viewModel.settings
+                if enabled && (viewModel.hasDeepgramKey || viewModel.hasGeminiKey) {
+                    showAmphitheaterCloudAlert = true
+                } else {
+                    viewModel.setAmphitheaterMode(enabled)
+                    draftSettings = viewModel.settings
+                }
+            }
+        )
+    }
+
+    private var sttEngineBinding: Binding<STTEngineMode> {
+        Binding(
+            get: { draftSettings.sttEngine },
+            set: { newEngine in
+                if newEngine.isCloudProvider && newEngine != draftSettings.sttEngine {
+                    pendingCloudEngine = newEngine
+                } else {
+                    draftSettings.sttEngine = newEngine
+                }
             }
         )
     }
@@ -50,7 +69,7 @@ struct AudioAndAccessibilitySettingsSubpage: View {
             }
 
             Section {
-                Picker(selection: $draftSettings.sttEngine) {
+                Picker(selection: sttEngineBinding) {
                     ForEach(STTEngineMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
                     }
@@ -189,6 +208,36 @@ struct AudioAndAccessibilitySettingsSubpage: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Ses, Dil ve Erişilebilirlik")
+        .alert(
+            "Bulut Ses Aktarımı Onayı",
+            isPresented: Binding(
+                get: { pendingCloudEngine != nil },
+                set: { if !$0 { pendingCloudEngine = nil } }
+            )
+        ) {
+            Button("Onayla ve Seç") {
+                if let chosen = pendingCloudEngine {
+                    draftSettings.sttEngine = chosen
+                }
+                pendingCloudEngine = nil
+            }
+            Button("Vazgeç", role: .cancel) {
+                pendingCloudEngine = nil
+            }
+        } message: {
+            if let chosen = pendingCloudEngine {
+                Text("Seçtiğiniz \(chosen.shortDisplayName) motoru, canlı mikrofon sesinizi kendi API anahtarınızla \(chosen.shortDisplayName) sunucularına gönderir. Devam etmek istiyor musunuz?")
+            }
+        }
+        .alert("Bulut Veri Aktarımı Onayı", isPresented: $showAmphitheaterCloudAlert) {
+            Button("Onayla ve Aç") {
+                viewModel.setAmphitheaterMode(true)
+                draftSettings = viewModel.settings
+            }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Büyük Amfi Modu açıldığında kayıtlı API anahtarınız bulunduğu için canlı ses/metin akışı bulut sağlayıcınıza (Deepgram / Gemini) yönlendirilecektir. Onaylıyor musunuz?")
+        }
         .navigationBarTitleDisplayMode(.inline)
         .animation(.easeInOut(duration: 0.22), value: draftSettings.sttEngine)
         .animation(.easeInOut(duration: 0.22), value: draftSettings.classroomModeEnabled)

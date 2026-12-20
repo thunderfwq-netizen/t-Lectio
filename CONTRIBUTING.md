@@ -31,3 +31,20 @@ t'Lectio (iOS) projesine katkıda bulunmak istediğiniz için teşekkürler!
 1. Depoyu fork'layın ve açıklayıcı bir dal (branch) açın (`feat/...` veya `fix/...`).
 2. Değişikliklerinizi küçük, odaklanmış commit'ler hâlinde tutun ve ilgili testleri ekleyin.
 3. PR açıklamasında neyin değiştiğini, nasıl doğrulandığını ve varsa fiziksel cihazda test edilmesi gereken noktaları belirtin.
+
+## Detaylı Geliştirici Dokümantasyonu
+Mimari diyagramlar, DSP akışı ve motor detayları için [t'Lectio GitHub Wiki — Geliştirici ve Katkı Rehberi](https://github.com/thunderfwq-netizen/t-Lectio/wiki/Gelistirici-ve-Katki-Rehberi) sayfasını inceleyebilirsiniz.
+
+## Test Yazma Standardı
+- Tüm eşleştirme testleri deterministik `Date` enjeksiyonu (`now:`) kullanmalıdır; `Thread.sleep` veya zaman bağımlı flaky bekleme kullanmayın.
+- `UserDefaults` kullanan testler benzersiz bir `UserDefaults(suiteName: "com.tlectio.tests.\(UUID().uuidString)")` ile izole edilmeli ve `defer` bloğunda temizlenmelidir.
+- Her yeni özellik veya hata düzeltmesi için en az bir regresyon testi (`PDFTakipTests/`) ekleyin.
+
+## Yeni Bulut STT Motoru Ekleme Checklist'i
+Projeye yeni bir bulut konuşma tanıma sağlayıcısı eklerken şu 6 noktayı eksiksiz güncelleyin:
+- [ ] `PDFTakip/Models/ReadingSessionModels.swift`: `STTEngineMode` enum case'i, `isCloudProvider`, `shortDisplayName`, `apiKeyConsoleURL`, `billingDashboardURL`, `freeTierBadge`, `estimatedHourlyCostUSD`, `defaultFreeLimitMinutes`.
+- [ ] `PDFTakip/Core/Storage/KeychainHelper.swift`: Sağlayıcıya özel Keychain anahtar deposu girişi.
+- [ ] `PDFTakip/Audio/CloudSTTStreamingService.swift`: WebSocket veya HTTP başlık tabanlı kimlik doğrulama (kesinlikle URL `?key=` parametresi kullanmadan) ve `friendlyHTTPError` eşlemesi.
+- [ ] `PDFTakip/Audio/SpeechPipelineCoordinator.swift`: Motor başlatma, `isFinal` iletimi ve bağlantı kopmasında Apple Speech'e otomatik yedek geçiş.
+- [ ] `PDFTakip/Views/Settings/SettingsConnectionsAndBackupSubpages.swift`: Tek motorlu API anahtarı girişi ve kota/harcama göstergesi.
+- [ ] `PDFTakipTests/PartialGuardAndCloudSTTTests.swift`: Sağlayıcı meta veri, HTTPS URL ve kota hesaplama testleri.

@@ -36,11 +36,14 @@
 > [!TIP]
 > **Sıfır kurulumla çevrimdışı başla:** `t'Lectio`, Apple Cihaz İçi Ses Tanıma ve yerleşik iOS sözlüğü sayesinde hiçbir API anahtarı olmadan doğrudan çalışır. Bulut hassasiyeti veya yapay zekâ kelime açıklaması istediğinde seçtiğin motorun anahtarını uygulama içinden tek dokunuşla güvenle ekleyebilirsin.
 
+
+> **Arayüz ve Konuşma Dili:** Uygulama arayüzü şu an **Türkçe** olarak sunulmaktadır; canlı konuşma tanıma ve PDF kelime takibi ise **7 dili** (TR, EN, DE, FR, ES, IT, AR) destekler.
+
 ## 🎯 Neden t'Lectio?
 
 Derslerde, 900+ kişilik amfilerde, seminerlerde veya uzun PDF okumalarında konuşmacıyı yakalamak, gözünü metinden ayırdığında kaldığın satırı tekrar bulmak ve sıran geldiğinde kaçırmamak için tasarlandı:
 
-- **Milisaniye düzeyinde görsel takip:** `PDFKit` üzerinde sıfır annotation yüküyle çalışan özel `CALayer` vurgu katmanı ve 3 saniyelik manuel kaydırma koruması.
+- **Düşük gecikmeli görsel takip:** `PDFKit` üzerinde sıfır annotation yüküyle çalışan özel `CALayer` vurgu katmanı ve 3 saniyelik manuel kaydırma koruması.
 - **Metin dışı konuşmaya dayanıklı:** Konuşmacı PDF dışına çıkıp açıklama yaptığında takibi bozmaz, bekler ve metne döndüğünde otomatik kilitlenir.
 - **Büyük Amfi Modu (900+ Kişi):** Tek anahtarla açılıp kapanabilen özel mod; uzak ses, yankı bastırma, geniş fonetik kurtarma ve 4 darbeli güçlü tetik uyarısını devreye alır, kapatınca kişisel ayarlarını geri yükler.
 - **Taranmış PDF'lerde bile tam destek:** Metin katmanı olmayan belgeleri termal ve pil durumuna duyarlı **Vision OCR** motoruyla anında aranabilir hale getirir.
@@ -210,8 +213,8 @@ PDFTakip/
 
 ```bash
 # 1. Depoyu klonla
-git clone <repo-url>
-cd PDFTakip
+git clone https://github.com/thunderfwq-netizen/t-Lectio.git
+cd t-Lectio
 
 # 2. Xcode projesini oluştur
 xcodegen generate
@@ -270,7 +273,7 @@ Kod stili `.swiftformat` ve `.swiftlint.yml` kurallarıyla korunur; güvenlik de
 
 - **Sıfır Gömülü Gizli Bilgi:** Anahtarlar yalnızca cihaz içi `Keychain` üzerinde tutulur.
 - **Çevrimdışı Öncelikli Mimari:** Apple Cihaz İçi Tanıma ve sistem sözlüğü internet bağlantısı gerektirmez.
-- **Şeffaf Veri Akışı:** Yapay zekâ kelime açıklaması yalnızca kullanıcı etkinleştirdiğinde ilgili kelime ve cümle bağlamını gönderir; `PrivacyInfo.xcprivacy` bildirimi eksiksizdir.
+- **Şeffaf Veri Akışı:** Yapay zekâ kelime açıklaması yalnızca kullanıcı etkinleştirdiğinde ilgili kelime ve cümle bağlamını gönderir; `PrivacyInfo.xcprivacy` manifesti (UserDefaults ve FileTimestamp API'leri) projeye dahildir.
 
 ---
 

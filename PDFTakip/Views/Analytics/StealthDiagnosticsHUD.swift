@@ -11,6 +11,7 @@ struct StealthDiagnosticsHUD: View {
     @State private var copiedConfirmation = false
     @State private var dragOffset: CGSize = .zero
     @State private var committedOffset: CGSize = .zero
+    @AppStorage("tlectio.hud.scale") private var hudScale: Double = 1.0
 
     private var healthColor: Color {
         switch monitor.healthLevel {
@@ -45,6 +46,7 @@ struct StealthDiagnosticsHUD: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .topLeading)))
             }
         }
+        .scaleEffect(hudScale, anchor: .topLeading)
         .offset(x: committedOffset.width + dragOffset.width, y: committedOffset.height + dragOffset.height)
         .gesture(
             DragGesture(minimumDistance: 6)
@@ -133,7 +135,35 @@ struct StealthDiagnosticsHUD: View {
                 Text("TELEMETRİ")
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
+                HStack(spacing: 4) {
+                    Button {
+                        triggerHaptic(.light)
+                        hudScale = max(0.75, (hudScale - 0.15 * 1.0))
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(hudScale <= 0.76 ? Color.secondary.opacity(0.35) : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(hudScale <= 0.76)
+
+                    Text("\(Int(round(hudScale * 100)))%")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 26)
+
+                    Button {
+                        triggerHaptic(.light)
+                        hudScale = min(1.30, (hudScale + 0.15 * 1.0))
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(hudScale >= 1.29 ? Color.secondary.opacity(0.35) : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(hudScale >= 1.29)
+                }
                 Text(formatUptime(monitor.sessionUptimeSeconds))
                     .font(.system(size: 10, weight: .medium, design: .monospaced).monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -156,6 +186,7 @@ struct StealthDiagnosticsHUD: View {
                 metricRow("ISI", "\(monitor.thermalLabel)\(monitor.isLowPowerMode ? " · Düşük Güç" : "")")
                 metricRow("MOTOR", "\(shortEngineTag) · \(viewModel.settings.speechTolerance.displayName) · \(viewModel.isListening ? "Canlı" : "Beklemede")")
                 metricRow("HIZ", String(format: "Eşl %.2f · UI %.2f ms · %%%.0f", viewModel.matcher.averageMatchLatencyMs, viewModel.averagePipelineLatencyMs, viewModel.matcher.rollingMatchConfidence * 100.0))
+                metricRow("KORUMA", "Kısmi \(viewModel.matcher.partialJumpGuardsCount) · Red \(viewModel.matcher.rejectedFalseMatchesCount) · Önb \(viewModel.matcher.cacheHitCount)")
                 if let doc = viewModel.extractedDoc {
                     metricRow("PDF", "\(doc.pageCount) syf · \(doc.tokens.count) kel · \(doc.sentences.count) cümle · #\(viewModel.currentWordIndex)")
                 }

@@ -264,4 +264,124 @@ final class WordMatcherEngineTests: XCTestCase {
         XCTAssertEqual(resumed?.newWordIndex, 3)
         XCTAssertEqual(engine.trackingState, .tracking)
     }
+
+    // MARK: - Gerçek Dünya Gürültülü, Telaffuz Sapmalı ve TR-EN Karışık 22 Senaryo
+    func testRealWorldNoisyAndMixedLanguageScenarios() {
+        let pairs: [(target: String, spoken: String)] = [
+            ("karakter", "garakder"),
+            ("program", "pragram"),
+            ("algoritma", "algortima"),
+            ("fonksiyon", "funksiyon"),
+            ("entegrasyon", "entegresyon"),
+            ("demokrasi", "demokrati"),
+            ("anayasa", "anayasaa"),
+            ("paragraf", "paragrafi"),
+            ("teknoloji", "teknoloci"),
+            ("biyoloji", "biyolozi"),
+            ("mikrofon", "mikrofun"),
+            ("performans", "perfomans"),
+            ("optimizasyon", "optimizasyun"),
+            ("senkronizasyon", "senkronizasyun"),
+            ("dokümantasyon", "dokumantasyon"),
+            ("transkript", "transkrip"),
+            ("veritabanı", "veritabani"),
+            ("architecture", "arkitekcur"),
+            ("framework", "fremwork"),
+            ("benchmark", "bencmark"),
+            ("streaming", "striming"),
+            ("asenkron", "asenkrn")
+        ]
+
+        let docWords = pairs.flatMap { ["bu", $0.target, "kavramı"] }
+        let engine = WordMatcherEngine()
+        engine.configure(
+            tokens: makeTokens(from: docWords),
+            startIndex: 0,
+            lookaheadWindow: 8,
+            classroomMode: true,
+            wideResyncEnabled: true,
+            speechTolerance: .maximum,
+            localeIdentifier: "tr_TR"
+        )
+
+        var matchedCount = 0
+        for (i, pair) in pairs.enumerated() {
+            let expectedIdx = i * 3 + 1
+            engine.jump(to: expectedIdx)
+            if let update = engine.processTranscript(pair.spoken), update.newWordIndex == expectedIdx {
+                matchedCount += 1
+            }
+        }
+        XCTAssertGreaterThanOrEqual(
+            matchedCount,
+            18,
+            "22 bozuk/gürültülü/TR-EN karışık kelimenin en az 18'i maksimum toleransta yakalanmalı (yakalanan: \(matchedCount))"
+        )
+    }
+
+    // MARK: - Edge-Case: Çok Hızlı Konuşma, Ağır Aksan ve Uzun Sessizlik Sonrası Dönüş
+    func testVeryFastSpeechBurstSkipsMultipleWordsCleanly() {
+        let words = [
+            "istanbul", "üniversitesi", "hukuk", "fakültesi", "anayasa", "dersinde",
+            "temel", "haklar", "ve", "özgürlükler", "kapsamlı", "biçimde", "incelenmektedir"
+        ]
+        let engine = makeEngine(words: words, lookahead: 10)
+        let u1 = engine.processTranscript("istanbul üniversitesi")
+        XCTAssertEqual(u1?.newWordIndex, 1)
+
+        // Hızlı konuşmacı aradaki birkaç kelimeyi yutarak doğrudan "anayasa dersinde" diyor
+        let u2 = engine.processTranscript("istanbul üniversitesi anayasa dersinde")
+        XCTAssertEqual(u2?.newWordIndex, 5)
+
+        let u3 = engine.processTranscript("temel haklar özgürlükler kapsamlı biçimde")
+        XCTAssertNotNil(u3)
+        XCTAssertGreaterThanOrEqual(u3?.newWordIndex ?? 0, 10)
+    }
+
+    func testHeavyAccentAndDialectShiftTracking() {
+        let words = ["öğretmen", "kitaptaki", "örnekleri", "tahtaya", "dikkatlice", "yazdı"]
+        let engine = WordMatcherEngine()
+        engine.configure(
+            tokens: makeTokens(from: words),
+            startIndex: 0,
+            lookaheadWindow: 8,
+            classroomMode: true,
+            wideResyncEnabled: true,
+            speechTolerance: .maximum,
+            localeIdentifier: "tr_TR"
+        )
+        let spokenSteps = ["ogretmen", "gitaptaki", "ornekleri", "dahtaya", "dikkatlije", "yazdi"]
+        var progressed = 0
+        for (idx, word) in spokenSteps.enumerated() {
+            engine.jump(to: idx)
+            if let u = engine.processTranscript(word), u.newWordIndex == idx {
+                progressed += 1
+            }
+        }
+        XCTAssertGreaterThanOrEqual(progressed, 5, "Ağır aksan/telaffuz kaymalarında en az 5/6 kelime yakalanmalı")
+    }
+
+    func testRecoveryAfterExtendedSilenceAndOffTextSpeech() {
+        let words = [
+            "birinci", "bölümde", "ekonomi", "tarihi", "ele", "alınmıştır",
+            "ikinci", "bölümde", "sanayi", "devrimi", "etkileri", "anlatılmaktadır"
+        ]
+        let engine = makeEngine(words: words, lookahead: 8, wideResync: true)
+        let t0 = Date()
+
+        let startUpdate = engine.processTranscript("birinci bölümde", isFinal: true, now: t0)
+        XCTAssertEqual(startUpdate?.newWordIndex, 1)
+
+        // 45 saniye sessizlik + PDF dışı sınıf sohbeti
+        let tAfterSilence = t0.addingTimeInterval(45.0)
+        let offText = engine.processTranscript("arkadaşlar yarınki sınav salonu değişti", isFinal: true, now: tAfterSilence)
+        XCTAssertNil(offText)
+        XCTAssertEqual(engine.trackingState, .offTextSpeech)
+
+        // Metne dönüş: konuşmacı ikinci bölümden devam ediyor
+        let resumed = engine.processTranscript("ikinci bölümde sanayi devrimi", isFinal: true, now: tAfterSilence.addingTimeInterval(2.0))
+        XCTAssertNotNil(resumed, "Uzun sessizlik ve PDF dışı konuşma sonrası metne dönünce takip devam etmeli")
+        XCTAssertGreaterThanOrEqual(resumed?.newWordIndex ?? 0, 7)
+        XCTAssertEqual(engine.trackingState, .tracking)
+    }
 }

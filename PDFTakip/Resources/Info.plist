@@ -23,9 +23,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>t'Lectio, sesli okuduğunuz kelimeleri gerçek zamanlı algılamak ve ekran kilitliyken bile takibe devam etmek için mikrofon erişimine ihtiyaç duyar.</string>
+	<string>t'Lectio, sesli okuduğunuz kelimeleri gerçek zamanlı takip etmek için mikrofon erişimine ihtiyaç duyar; seçiminize göre ses cihaz içinde işlenir veya kendi API anahtarınızla seçtiğiniz bulut STT sağlayıcısına (Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure, ElevenLabs) iletilir.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>t'Lectio, okuduğunuz kelimeleri canlı takip etmek için Apple cihaz içi konuşma tanımayı veya kendi API anahtarınızla seçtiğiniz bulut STT sağlayıcılarını (Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure, ElevenLabs) kullanır.</string>
+	<string>t'Lectio, okuduğunuz kelimeleri canlı takip etmek için Apple cihaz içi konuşma tanımayı veya kendi API anahtarınızla seçtiğiniz bulut STT sağlayıcılarını (Deepgram, Speechmatics, AssemblyAI, Google Cloud, Gladia, Azure, ElevenLabs) ve isteğe bağlı Gemini bağlamsal analizini kullanır.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
