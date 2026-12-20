@@ -374,52 +374,32 @@ final class PiPMiniCardManager: NSObject {
         cardTheme.backgroundUIColor.setFill()
         UIRectFill(rect)
 
-        // Üst bilgi çubuğu: Durum rengi (Yeşil: Dinliyor, Kehribar: Duraklatıldı/Uyarı, Gri: Hazır) + WPM yan yana tek satırda
+        // Üst bilgi çubuğu
         let isAlertActive = (alertBannerText != nil && !(alertBannerText?.isEmpty ?? true))
-        let isPaused = !isListening && !isAlertActive && progress > 0.001
-        let dotSize = 12.0 * u
-        let dotColor: UIColor = {
-            if isAlertActive { return UIColor.systemOrange }
-            if isListening { return UIColor.systemGreen }
-            if isPaused { return UIColor.systemOrange }
-            return UIColor.systemGray
-        }()
+        let dotSize = 14.0 * u
+        let dotColor = isAlertActive ? UIColor.systemOrange : (isListening ? UIColor.systemGreen : UIColor.systemOrange)
+        dotColor.setFill()
+        UIBezierPath(ovalIn: CGRect(x: padX, y: 20.0 * sy, width: dotSize, height: dotSize)).fill()
 
-        let headerFontSize = max(13.0, 18.0 * u)
-        let headerY = 16.0 * sy
-        let headerRowHeight = 28.0 * sy
+        let headerFontSize = max(14.0, 20.0 * u)
+        let headerAttrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: headerFontSize, weight: isAlertActive ? .heavy : .semibold),
+            .foregroundColor: isAlertActive ? UIColor.systemOrange : cardTheme.secondaryTextUIColor
+        ]
+        let statusText = isAlertActive ? (alertBannerText ?? "SIRA SENDE") : (isListening ? "CANLI TAKİP" : "HAZIR")
+        let pctInt = Int((progress * 100.0).rounded())
+        NSString(string: "\(statusText)  •  S.\(pageInfo)  •  %\(pctInt)").draw(
+            at: CGPoint(x: padX + dotSize + 10.0 * sx, y: 15.0 * sy),
+            withAttributes: headerAttrs
+        )
 
-        // Sağ tarafta WPM rozeti
-        let wpmText = NSString(string: "\(wpm) kelime/dk")
+        let wpmText = NSString(string: "\(wpm) WPM")
         let wpmAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: max(12.0, 16.5 * u), weight: .bold),
+            .font: UIFont.monospacedDigitSystemFont(ofSize: headerFontSize, weight: .bold),
             .foregroundColor: highlightColor
         ]
         let wpmSize = wpmText.size(withAttributes: wpmAttrs)
-        let wpmX = renderSize.width - wpmSize.width - padX
-        wpmText.draw(at: CGPoint(x: wpmX, y: headerY + (2.0 * sy)), withAttributes: wpmAttrs)
-
-        // Sol tarafta durum noktası + tek satır kırpılmalı durum/sayfa başlığı (asla alt satıra taşmaz)
-        dotColor.setFill()
-        UIBezierPath(ovalIn: CGRect(x: padX, y: headerY + (5.5 * sy), width: dotSize, height: dotSize)).fill()
-
-        let headerParagraph = NSMutableParagraphStyle()
-        headerParagraph.lineBreakMode = .byTruncatingTail
-        let headerAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: headerFontSize, weight: isAlertActive ? .heavy : .semibold),
-            .foregroundColor: isAlertActive ? UIColor.systemOrange : (isListening ? UIColor.systemGreen : (isPaused ? UIColor.systemOrange : cardTheme.secondaryTextUIColor)),
-            .paragraphStyle: headerParagraph
-        ]
-        let statusText = isAlertActive
-            ? (alertBannerText ?? "SIRA SENDE")
-            : (isListening ? "CANLI" : (isPaused ? "DURAKLATILDI" : "HAZIR"))
-        let pctInt = Int((progress * 100.0).rounded())
-        let statusStartX = padX + dotSize + 9.0 * sx
-        let maxHeaderW = max(60.0, wpmX - statusStartX - 12.0 * sx)
-        NSString(string: "\(statusText)  •  Sayfa \(pageInfo)  •  %\(pctInt)").draw(
-            in: CGRect(x: statusStartX, y: headerY, width: maxHeaderW, height: headerRowHeight),
-            withAttributes: headerAttrs
-        )
+        wpmText.draw(at: CGPoint(x: renderSize.width - wpmSize.width - padX, y: 15.0 * sy), withAttributes: wpmAttrs)
 
         // Ayırıcı çizgi
         let dividerY = 52.0 * sy
@@ -586,35 +566,6 @@ final class PiPMiniCardManager: NSObject {
                 height: contentHeight - (16.0 * sy)
             )
             attributed.draw(with: textRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
-        }
-
-        // Metin alanının sağ ve sol kenarlarına yumuşak kaybolma (horizontal fade mask)
-        let fadeWidth = 34.0 * sx
-        let fadeRectHeight = max(40.0, barY - contentTop - (6.0 * sy))
-        let bgOpaque = cardTheme.backgroundUIColor.cgColor
-        let bgClear = cardTheme.backgroundUIColor.withAlphaComponent(0.0).cgColor
-        if let leftGradient = CGGradient(colorsSpace: colorSpace, colors: [bgOpaque, bgClear] as CFArray, locations: [0.0, 1.0]) {
-            context.saveGState()
-            context.clip(to: CGRect(x: 0, y: contentTop, width: padX + fadeWidth, height: fadeRectHeight))
-            context.drawLinearGradient(
-                leftGradient,
-                start: CGPoint(x: padX * 0.4, y: contentTop),
-                end: CGPoint(x: padX + fadeWidth, y: contentTop),
-                options: [.drawsBeforeStartLocation]
-            )
-            context.restoreGState()
-        }
-        if let rightGradient = CGGradient(colorsSpace: colorSpace, colors: [bgClear, bgOpaque] as CFArray, locations: [0.0, 1.0]) {
-            let rightStart = renderSize.width - padX - fadeWidth
-            context.saveGState()
-            context.clip(to: CGRect(x: rightStart, y: contentTop, width: fadeWidth + padX, height: fadeRectHeight))
-            context.drawLinearGradient(
-                rightGradient,
-                start: CGPoint(x: rightStart, y: contentTop),
-                end: CGPoint(x: renderSize.width - padX * 0.4, y: contentTop),
-                options: [.drawsAfterEndLocation]
-            )
-            context.restoreGState()
         }
 
         // Alt okuma ilerleme çubuğu (yüzdeye göre canlı dolar)

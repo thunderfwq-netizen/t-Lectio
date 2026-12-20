@@ -70,23 +70,21 @@ struct SettingsSheet: View {
     @ViewBuilder
     private var audioLanguageSection: some View {
             Section {
-                SettingsOptionPickerRow(
-                    title: "Ses Motoru",
-                    systemImage: "waveform",
-                    color: .blue,
-                    selection: $draftSettings.sttEngine,
-                    options: STTEngineMode.allCases,
-                    optionTitle: { $0.rawValue }
-                )
+                Picker(selection: $draftSettings.sttEngine) {
+                    ForEach(STTEngineMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                } label: {
+                    SettingsRowLabel("Ses Motoru", systemImage: "waveform", color: .blue)
+                }
 
-                SettingsOptionPickerRow(
-                    title: "Okuma Dili",
-                    systemImage: "globe",
-                    color: .teal,
-                    selection: $draftSettings.speechLanguage,
-                    options: SpeechLanguage.allCases,
-                    optionTitle: { $0.displayName }
-                )
+                Picker(selection: $draftSettings.speechLanguage) {
+                    ForEach(SpeechLanguage.allCases) { lang in
+                        Text(lang.displayName).tag(lang)
+                    }
+                } label: {
+                    SettingsRowLabel("Okuma Dili", systemImage: "globe", color: .teal)
+                }
 
                 if draftSettings.sttEngine == .appleSpeech || draftSettings.sttEngine == .appleAnalyzer {
                     Toggle(isOn: $draftSettings.preferOnDeviceRecognition) {
@@ -95,17 +93,16 @@ struct SettingsSheet: View {
                 }
 
                 if draftSettings.sttEngine == .deepgramCloud {
-                    SettingsOptionPickerRow(
-                        title: "Bulut Ses Modeli",
-                        systemImage: "cloud.fill",
-                        color: .cyan,
-                        selection: $draftSettings.deepgramModel,
-                        options: DeepgramModelOption.allCases,
-                        optionTitle: { $0.displayName }
-                    )
+                    Picker(selection: $draftSettings.deepgramModel) {
+                        ForEach(DeepgramModelOption.allCases) { model in
+                            Text(model.displayName).tag(model)
+                        }
+                    } label: {
+                        SettingsRowLabel("Deepgram Modeli", systemImage: "cloud.fill", color: .cyan)
+                    }
 
                     if !viewModel.hasDeepgramKey {
-                        Label("Bulut ses anahtarı eksik — Gelişmiş Ayarlar'dan ekleyin.", systemImage: "exclamationmark.triangle.fill")
+                        Label("Deepgram API anahtarı eksik — Gelişmiş Ayarlar'dan ekleyin.", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
@@ -116,19 +113,18 @@ struct SettingsSheet: View {
                 }
 
                 if draftSettings.classroomModeEnabled {
-                    SettingsOptionPickerRow(
-                        title: "Uzak Ses Profili",
-                        systemImage: "dial.medium",
-                        color: .mint,
-                        selection: $draftSettings.classroomSensitivity,
-                        options: ClassroomSensitivityProfile.allCases,
-                        optionTitle: { $0.displayName }
-                    )
+                    Picker(selection: $draftSettings.classroomSensitivity) {
+                        ForEach(ClassroomSensitivityProfile.allCases) { profile in
+                            Text(profile.displayName).tag(profile)
+                        }
+                    } label: {
+                        SettingsRowLabel("Uzak Ses Profili", systemImage: "dial.medium", color: .mint)
+                    }
                 }
             } header: {
                 Text("Ses ve Dil")
             } footer: {
-                Text("Uzun derslerde kesintisiz takip için Cihaz İçi Tanıma veya bulut ses motoru önerilir. Sınıf modu uzak sesleri otomatik güçlendirir.")
+                Text("Uzun derslerde kesintisiz takip için Cihaz İçi Tanıma veya Deepgram önerilir. Sınıf modu uzak sesleri otomatik güçlendirir.")
                     .fixedSize(horizontal: false, vertical: true)
             }
     }
@@ -136,38 +132,40 @@ struct SettingsSheet: View {
     @ViewBuilder
     private var pdfReadingSection: some View {
             Section {
-                SettingsOptionPickerRow(
-                    title: "Vurgu Rengi",
-                    systemImage: "highlighter",
-                    color: draftSettings.highlightColor.swiftUIColor,
-                    selection: $draftSettings.highlightColor,
-                    options: HighlightColorOption.allCases,
-                    optionTitle: { $0.rawValue },
-                    optionSwatch: { $0.swiftUIColor }
-                )
+                Picker(selection: $draftSettings.highlightColor) {
+                    ForEach(HighlightColorOption.allCases) { option in
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(option.swiftUIColor)
+                                .frame(width: 12, height: 12)
+                            Text(option.rawValue)
+                        }
+                        .tag(option)
+                    }
+                } label: {
+                    SettingsRowLabel("Vurgu Rengi", systemImage: "highlighter", color: draftSettings.highlightColor.swiftUIColor)
+                }
 
                 Toggle(isOn: $draftSettings.autoScrollPDF) {
                     SettingsRowLabel("Otomatik Kaydırma", systemImage: "arrow.up.and.down.text.horizontal", color: .blue)
                 }
 
                 if draftSettings.autoScrollPDF {
-                    SettingsOptionPickerRow(
-                        title: "Kaydırma Modu",
-                        systemImage: "text.alignleft",
-                        color: .teal,
-                        selection: $draftSettings.autoScrollBehavior,
-                        options: AutoScrollBehavior.allCases,
-                        optionTitle: { $0.rawValue }
-                    )
+                    Picker(selection: $draftSettings.autoScrollBehavior) {
+                        ForEach(AutoScrollBehavior.allCases) { behavior in
+                            Text(behavior.rawValue).tag(behavior)
+                        }
+                    } label: {
+                        SettingsRowLabel("Kaydırma Modu", systemImage: "text.alignleft", color: .teal)
+                    }
 
-                    SettingsOptionPickerRow(
-                        title: "Yakınlaştırma",
-                        systemImage: "magnifyingglass",
-                        color: .indigo,
-                        selection: $draftSettings.autoZoomBehavior,
-                        options: AutoZoomBehavior.allCases,
-                        optionTitle: { $0.rawValue }
-                    )
+                    Picker(selection: $draftSettings.autoZoomBehavior) {
+                        ForEach(AutoZoomBehavior.allCases) { zoomMode in
+                            Text(zoomMode.rawValue).tag(zoomMode)
+                        }
+                    } label: {
+                        SettingsRowLabel("Yakınlaştırma", systemImage: "magnifyingglass", color: .indigo)
+                    }
 
                     VStack(alignment: .leading, spacing: 8) {
                         SettingsRowLabel("Kaydırma Akıcılığı", systemImage: "hare.fill", color: .orange)
@@ -266,12 +264,12 @@ struct SettingsSheet: View {
 
                 if !draftSettings.parsedTriggerKeywords.isEmpty {
                     Toggle(isOn: $draftSettings.geminiTriggerAssistEnabled) {
-                        SettingsRowLabel("Akıllı Bağlam Algılama", systemImage: "sparkles", color: .blue)
+                        SettingsRowLabel("Gemini Akıllı Algılama", systemImage: "sparkles", color: .blue)
                     }
                     .disabled(!viewModel.hasGeminiKey)
 
                     if !viewModel.hasGeminiKey {
-                        Text("Akıllı Bağlam Algılama için Gelişmiş Ayarlar bölümünden yapay zekâ anahtarı ekleyin.")
+                        Text("Gemini Akıllı Algılama için Gelişmiş Ayarlar'dan Gemini API anahtarı ekleyin.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -528,11 +526,12 @@ private struct SettingsNavRow: View {
                 Text(title)
                     .font(.body)
                     .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.88)
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
             }
         }
         .padding(.vertical, 1)
@@ -546,14 +545,13 @@ private struct FocusTypographySettingsSubpage: View {
     var body: some View {
         Form {
             Section("Yazı Tipi ve Ölçek") {
-                SettingsOptionPickerRow(
-                    title: "Yazı Tipi",
-                    systemImage: "textformat",
-                    color: .indigo,
-                    selection: $draftSettings.focusFontDesign,
-                    options: FocusFontDesign.allCases,
-                    optionTitle: { $0.rawValue }
-                )
+                Picker(selection: $draftSettings.focusFontDesign) {
+                    ForEach(FocusFontDesign.allCases) { design in
+                        Text(design.rawValue).tag(design)
+                    }
+                } label: {
+                    SettingsRowLabel("Yazı Tipi", systemImage: "textformat", color: .indigo)
+                }
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
@@ -676,14 +674,13 @@ private struct AdvancedSettingsSubpage: View {
     var body: some View {
         Form {
             Section {
-                SettingsOptionPickerRow(
-                    title: "Telaffuz Profili",
-                    systemImage: "waveform.and.magnifyingglass",
-                    color: .blue,
-                    selection: $draftSettings.speechTolerance,
-                    options: SpeechToleranceProfile.allCases,
-                    optionTitle: { $0.displayName }
-                )
+                Picker(selection: $draftSettings.speechTolerance) {
+                    ForEach(SpeechToleranceProfile.allCases) { profile in
+                        Text(profile.displayName).tag(profile)
+                    }
+                } label: {
+                    SettingsRowLabel("Telaffuz Profili", systemImage: "waveform.and.magnifyingglass", color: .blue)
+                }
 
                 if draftSettings.speechTolerance == .articulatory {
                     NavigationLink {
@@ -750,10 +747,10 @@ private struct AdvancedSettingsSubpage: View {
                     .autocorrectionDisabled()
 
                 HStack {
-                    Button("Güvenle Kaydet") {
+                    Button("Keychain'e Kaydet") {
                         if viewModel.saveDeepgramKey(apiKeyInput) {
                             apiKeyInput = ""
-                            keySavedFeedback = "Anahtar cihazda şifreli olarak güvenle saklandı."
+                            keySavedFeedback = "API anahtarı iOS Keychain içinde güvenle saklandı."
                         } else {
                             keySavedFeedback = "Anahtar kaydedilemedi. Cihaz kilidini açıp tekrar deneyin."
                         }
@@ -785,7 +782,7 @@ private struct AdvancedSettingsSubpage: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
-                Text("Bulut Ses Anahtarı")
+                Text("Deepgram Pro")
             }
 
             Section {
@@ -794,10 +791,10 @@ private struct AdvancedSettingsSubpage: View {
                     .autocorrectionDisabled()
 
                 HStack {
-                    Button("Güvenle Kaydet") {
+                    Button("Keychain'e Kaydet") {
                         if viewModel.saveGeminiKey(geminiKeyInput) {
                             geminiKeyInput = ""
-                            geminiSavedFeedback = "Yapay zekâ anahtarı cihazda şifreli olarak saklandı."
+                            geminiSavedFeedback = "Gemini anahtarı Keychain'de güvenle saklandı."
                         } else {
                             geminiSavedFeedback = "Gemini anahtarı kaydedilemedi."
                         }
@@ -830,13 +827,13 @@ private struct AdvancedSettingsSubpage: View {
                 }
 
                 Toggle(isOn: $draftSettings.autoFetchAIMeaning) {
-                    SettingsRowLabel("Kelimeye Basınca Anlamı Otomatik Aç", systemImage: "text.bubble.fill", color: .blue)
+                    SettingsRowLabel("Kelimeye Basınca AI Açıklasın", systemImage: "text.bubble.fill", color: .blue)
                 }
                 .disabled(!viewModel.hasGeminiKey)
             } header: {
-                Text("Bağlamsal Açıklama Anahtarı")
+                Text("Yapay Zekâ Kelime Anlamı")
             } footer: {
-                Text("Etkinleştirildiğinde seçtiğin kelime ve cümle bağlamı açıklama üretmek için bulut servise gönderilir.")
+                Text("Etkinleştirildiğinde seçtiğin kelime ve cümle bağlamı Google Gemini API'ye gönderilir.")
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -1199,7 +1196,7 @@ private struct BackupSettingsSubpage: View {
                     item: cachedBackupDoc,
                     preview: SharePreview("tLectio_Yedek.json")
                 ) {
-                    SettingsRowLabel("Yedeği Dışa Aktar", systemImage: "square.and.arrow.up", color: .blue)
+                    SettingsRowLabel("Tüm Verileri Yedekle", systemImage: "square.and.arrow.up", color: .blue)
                         .foregroundStyle(.primary)
                 }
 
@@ -1212,7 +1209,7 @@ private struct BackupSettingsSubpage: View {
             } header: {
                 Text("Yedekleme")
             } footer: {
-                Text("Ayarların, okuma geçmişin, kelime defterin ve okuma istatistiklerin tek bir yedek dosyasına kaydedilir.")
+                Text("Ayarların, okuma geçmişin, kelime defterin ve öğrenme istatistiklerin tek bir JSON dosyasına kaydedilir.")
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1595,96 +1592,6 @@ private struct SettingsGuideSubpage: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Ayarlar Rehberi")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-// MARK: - Kesilmesiz Alt Sayfa Seçici Satırı (WCAG / Dynamic Type uyumlu)
-private struct SettingsOptionPickerRow<Option: Hashable & Identifiable>: View {
-    let title: String
-    let systemImage: String
-    let color: Color
-    @Binding var selection: Option
-    let options: [Option]
-    let optionTitle: (Option) -> String
-    var optionSwatch: ((Option) -> Color)? = nil
-
-    var body: some View {
-        NavigationLink {
-            SettingsOptionSelectionList(
-                title: title,
-                selection: $selection,
-                options: options,
-                optionTitle: optionTitle,
-                optionSwatch: optionSwatch
-            )
-        } label: {
-            HStack(spacing: 11) {
-                SettingsIconBadge(systemName: systemImage, color: color)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 6) {
-                        if let swatch = optionSwatch?(selection) {
-                            Circle()
-                                .fill(swatch)
-                                .frame(width: 9, height: 9)
-                        }
-                        Text(optionTitle(selection))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            .padding(.vertical, 2)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title), seçili: \(optionTitle(selection))")
-    }
-}
-
-private struct SettingsOptionSelectionList<Option: Hashable & Identifiable>: View {
-    let title: String
-    @Binding var selection: Option
-    let options: [Option]
-    let optionTitle: (Option) -> String
-    var optionSwatch: ((Option) -> Color)? = nil
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        List {
-            ForEach(options) { option in
-                Button {
-                    selection = option
-                    dismiss()
-                } label: {
-                    HStack(spacing: 12) {
-                        if let swatch = optionSwatch?(option) {
-                            Circle()
-                                .fill(swatch)
-                                .frame(width: 14, height: 14)
-                        }
-                        Text(optionTitle(option))
-                            .font(.body)
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
-                        if option == selection {
-                            Image(systemName: "checkmark")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
-                        }
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }

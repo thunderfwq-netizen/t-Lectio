@@ -19,7 +19,7 @@ struct SessionReportSheet: View {
                 reportList
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Bitti") { dismiss() }
+                            Button("Kapat") { dismiss() }
                         }
                     }
             }
@@ -29,15 +29,17 @@ struct SessionReportSheet: View {
     private var reportList: some View {
         List {
                 Section("Canlı Okuma İstatistikleri") {
-                    LabeledContent("Okuma Hızı", value: "\(viewModel.stats.wordsPerMinute) kelime/dk")
+                    LabeledContent("Okuma Hızı", value: "\(viewModel.stats.wordsPerMinute) WPM")
                     LabeledContent("Okunan Kelime", value: "\(viewModel.stats.wordsReadInSession)")
                     LabeledContent("Geçen Süre", value: viewModel.stats.formattedDuration)
-                    LabeledContent("İlerleme", value: "%\(Int(viewModel.progressPercentage * 100)) • Sayfa \(viewModel.currentPageDisplay)")
-                    LabeledContent("Akıcılık", value: "%\(Int((viewModel.stats.averageMatchConfidence * 100).rounded()))")
+                    LabeledContent("İlerleme", value: "%\(Int(viewModel.progressPercentage * 100)) (Sayfa \(viewModel.currentPageDisplay))")
+                    LabeledContent("Eşleşme Güven Puanı", value: "%\(Int((viewModel.stats.averageMatchConfidence * 100).rounded()))")
+                    LabeledContent("Engellenen Yanlış Sıçrama", value: "\(viewModel.stats.rejectedFalseMatches)")
+                    LabeledContent("Oturum Yenileme", value: "\(viewModel.stats.sessionRotationsCount) kez")
                 }
 
                 if !recentChartHistory.isEmpty {
-                    Section("Son Oturumlar Okuma Hızı") {
+                    Section("Son Oturumlar WPM Grafiği") {
                         Chart(recentChartHistory) { record in
                             BarMark(
                                 x: .value("Tarih", record.date, unit: .day),
@@ -51,7 +53,13 @@ struct SessionReportSheet: View {
                     }
                 }
 
-
+                if !viewModel.stats.lastTranscriptPreview.isEmpty {
+                    Section("Son Algılanan Konuşma") {
+                        Text(viewModel.stats.lastTranscriptPreview)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
 
                 Section("Atlanan Kelimeler (\(viewModel.stats.skippedIndices.count))") {
                     if viewModel.stats.skippedIndices.isEmpty {
@@ -76,7 +84,7 @@ struct SessionReportSheet: View {
                                                 .lineLimit(2)
                                         }
                                         Spacer()
-                                        Text("Sayfa \(token.pageIndex + 1)")
+                                        Text("S.\(token.pageIndex + 1)")
                                             .font(.caption.monospacedDigit())
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 4)
@@ -102,12 +110,12 @@ struct SessionReportSheet: View {
                                         .font(.subheadline.weight(.semibold))
                                         .lineLimit(1)
                                     Spacer()
-                                    Text("\(record.averageWPM) kelime/dk")
+                                    Text("\(record.averageWPM) WPM")
                                         .font(.caption.bold().monospacedDigit())
                                         .foregroundStyle(Color.accentColor)
                                 }
                                 HStack {
-                                    Text("Sayfa \(record.startPage)-\(record.endPage) • \(record.wordsRead) kelime • Akıcılık %\(Int((record.averageConfidence * 100).rounded()))")
+                                    Text("S.\(record.startPage)-\(record.endPage) • \(record.wordsRead) kelime • Güven %\(Int((record.averageConfidence * 100).rounded()))")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                     Spacer()

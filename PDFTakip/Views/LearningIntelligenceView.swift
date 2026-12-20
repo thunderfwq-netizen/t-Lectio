@@ -21,7 +21,7 @@ struct LearningIntelligenceView: View {
                 intelligenceContent
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Bitti") { dismiss() }
+                            Button("Kapat") { dismiss() }
                         }
                     }
             }
@@ -52,7 +52,7 @@ struct LearningIntelligenceView: View {
                             value: report.wpmTrendPercent == 0
                                 ? "\(report.latestWPM)"
                                 : (report.wpmTrendPercent > 0 ? "+%\(report.wpmTrendPercent)" : "%\(report.wpmTrendPercent)"),
-                            label: report.wpmTrendPercent == 0 ? "Kelime / dk" : "Hız Değişimi"
+                            label: report.wpmTrendPercent == 0 ? "Güncel WPM" : "Hız Değişimi"
                         )
                         kpiCard(
                             icon: "clock",
@@ -97,8 +97,8 @@ struct LearningIntelligenceView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .navigationTitle("Okuma Gelişimi")
+            .background(theme.backgroundColor.ignoresSafeArea())
+        .navigationTitle("Learning Intelligence")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -108,7 +108,7 @@ struct LearningIntelligenceView: View {
             HStack {
                 Label("Son 7 Gün Okuma Düzeni", systemImage: "calendar")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.primaryTextColor)
                 Spacer()
                 Text("\(days.filter(\.hasActivity).count) / 7 gün")
                     .font(.caption.monospacedDigit().weight(.semibold))
@@ -134,16 +134,15 @@ struct LearningIntelligenceView: View {
 
                         Text(day.label)
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.secondaryTextColor)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     private func comprehensionGaugeCard(report: LearningIntelligenceReport) -> some View {
@@ -165,10 +164,10 @@ struct LearningIntelligenceView: View {
                 VStack(spacing: 4) {
                     Text("%\(report.estimatedComprehensionPercent)")
                         .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(theme.primaryTextColor)
                     Text(report.fluencyLabel)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 115)
                 }
@@ -183,17 +182,16 @@ struct LearningIntelligenceView: View {
                     .padding(.top, 2)
                 Text("Bu skor kesin bir anlama ölçümü değil; okuma hızınız, sayfa duraklamaları, atlanan kelimeler ve tekrarlı sözlük aramalarınızdan üretilen davranışsal bir tahmindir.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(10)
-            .background(Color(.tertiarySystemGroupedBackground))
+            .background(theme.backgroundColor.opacity(0.65))
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     private func kpiCard(icon: String, value: String, label: String) -> some View {
@@ -203,27 +201,26 @@ struct LearningIntelligenceView: View {
                 .foregroundStyle(accent)
             Text(value)
                 .font(.headline.monospacedDigit())
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.primaryTextColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(label)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.secondaryTextColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     private func speedChartCard(history: [ReadingSessionRecord]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Okuma Hızı Değişimi", systemImage: "chart.xyaxis.line")
+            Label("Okuma Hızı Değişimi (WPM)", systemImage: "chart.xyaxis.line")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.primaryTextColor)
 
             Chart(history) { item in
                 BarMark(
@@ -249,16 +246,15 @@ struct LearningIntelligenceView: View {
             .frame(height: 155)
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     private func recommendationsCard(items: [PersonalRecommendation]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Kişiye Özel Öğrenme Önerileri", systemImage: "lightbulb")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.primaryTextColor)
 
             ForEach(items) { rec in
                 HStack(alignment: .top, spacing: 10) {
@@ -271,16 +267,16 @@ struct LearningIntelligenceView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(rec.title)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.primaryTextColor)
                         Text(rec.detail)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(theme.secondaryTextColor)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(10)
-                .background(Color(.tertiarySystemGroupedBackground))
+                .background(theme.backgroundColor.opacity(0.65))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .onTapGesture {
                     if let wordIdx = rec.targetWordIndex {
@@ -295,9 +291,8 @@ struct LearningIntelligenceView: View {
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     private func reviewProgramCard(words: [WordBehaviorMetric]) -> some View {
@@ -305,27 +300,27 @@ struct LearningIntelligenceView: View {
             HStack {
                 Label("Aralıklı Tekrar Programı", systemImage: "clock.arrow.circlepath")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.primaryTextColor)
                 Spacer()
                 Text("\(words.count) kelime")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
 
             if words.isEmpty {
                 Text("Bugün için bekleyen tekrar kelimeniz yok. Yeni kelimeleri inceledikçe 1-3-7 günlük tekrar sırası otomatik oluşur.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.secondaryTextColor)
             } else {
                 ForEach(words) { item in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.displayWord)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(theme.primaryTextColor)
                             Text("Sayfa \(item.pageNumber) • Arama: \(item.lookupCount) • Zorlanma: \(item.skipCount + item.lowConfidenceCount)")
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(theme.secondaryTextColor)
                         }
                         Spacer()
                         Button("Tekrar Ettim") {
@@ -339,32 +334,31 @@ struct LearningIntelligenceView: View {
                         .clipShape(Capsule())
                     }
                     .padding(10)
-                    .background(Color(.tertiarySystemGroupedBackground))
+                    .background(theme.backgroundColor.opacity(0.65))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     private func wordAnalysisCard(struggled: [WordBehaviorMetric], repeated: [WordBehaviorMetric]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Zorlanılan ve Tekrarlı İncelenen Kelimeler", systemImage: "text.magnifyingglass")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.primaryTextColor)
 
             if struggled.isEmpty && repeated.isEmpty {
                 Text("Henüz zorlanılan veya tekrarlı aranan kelime kaydedilmedi.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.secondaryTextColor)
             } else {
                 if !repeated.isEmpty {
                     Text("Tekrarlı Öğrenilenler")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.secondaryTextColor)
                     ForEach(repeated.prefix(5)) { w in
                         wordMetricRow(w, badge: "\(w.lookupCount) kez arandı")
                     }
@@ -372,18 +366,20 @@ struct LearningIntelligenceView: View {
                 if !struggled.isEmpty {
                     Text("Okumada Takılınanlar")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.secondaryTextColor)
                     ForEach(struggled.prefix(5)) { w in
-                        wordMetricRow(w, badge: "Sayfa \(w.pageNumber)")
+                        wordMetricRow(w, badge: "Skor \(w.difficultyScore) • S.\(w.pageNumber)")
                     }
                 }
-
+                Text(WordBehaviorMetric.difficultyFormulaDescription)
+                    .font(.caption2)
+                    .foregroundStyle(theme.secondaryTextColor)
+                    .padding(.top, 4)
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     private func wordMetricRow(_ item: WordBehaviorMetric, badge: String) -> some View {
@@ -396,7 +392,7 @@ struct LearningIntelligenceView: View {
             HStack {
                 Text(item.displayWord)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(theme.primaryTextColor)
                 Spacer()
                 Text(badge)
                     .font(.caption2.weight(.semibold))
@@ -408,7 +404,7 @@ struct LearningIntelligenceView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(Color(.tertiarySystemGroupedBackground))
+            .background(theme.backgroundColor.opacity(0.6))
             .clipShape(RoundedRectangle(cornerRadius: 9))
         }
         .buttonStyle(.plain)
@@ -418,12 +414,12 @@ struct LearningIntelligenceView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("En Çok Duraklanan Sayfalar", systemImage: "doc.text.magnifyingglass")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(theme.primaryTextColor)
 
             if pages.isEmpty {
                 Text("Okuma sırasında 4 saniyeyi aşan sayfa duraklamaları burada listelenir.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.secondaryTextColor)
             } else {
                 ForEach(pages) { p in
                     Button {
@@ -437,11 +433,11 @@ struct LearningIntelligenceView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Sayfa \(p.pageNumber) • \(p.documentName)")
                                     .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(theme.primaryTextColor)
                                     .lineLimit(1)
                                 Text("\(p.pauseCount) duraklama")
                                     .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(theme.secondaryTextColor)
                             }
                             Spacer()
                             Text("\(Int(p.totalPauseSeconds)) sn")
@@ -449,7 +445,7 @@ struct LearningIntelligenceView: View {
                                 .foregroundStyle(accent)
                         }
                         .padding(10)
-                        .background(Color(.tertiarySystemGroupedBackground))
+                        .background(theme.backgroundColor.opacity(0.65))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
                     .buttonStyle(.plain)
@@ -457,8 +453,7 @@ struct LearningIntelligenceView: View {
             }
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(theme.secondaryBackgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 }

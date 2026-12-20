@@ -1,70 +1,72 @@
 import SwiftUI
 
-/// PDF ve Odak içeriğinin altında konumlanan, yüksek kontrastlı buzlu cam kontrol dock'u.
+/// PDF içeriğinin üzerinde süzülen, tek elle erişilebilen buzlu cam (.ultraThinMaterial) kontrol kapsülü.
 struct ControlBarView: View {
     @Environment(ReaderViewModel.self) private var viewModel
     let onOpenPageJump: () -> Void
 
-    private var shouldShowLiveStatusRow: Bool {
+    private var shouldShowStatusPill: Bool {
         viewModel.isImportingPDF
             || viewModel.isListening
             || viewModel.isSimulating
             || viewModel.isOffTextSpeechDetected
     }
 
-    private var liveStatusColor: Color {
-        if viewModel.isImportingPDF {
-            return Color.accentColor
-        }
-        if viewModel.isOffTextSpeechDetected {
-            return Color.orange
-        }
-        if viewModel.isListening {
-            return Color.green
-        }
-        if viewModel.isSimulating {
-            return Color.orange
-        }
-        return Color.secondary
-    }
-
-    private var liveStatusText: String {
-        if viewModel.isImportingPDF {
-            return "Belge hazırlanıyor..."
-        }
-        if viewModel.isOffTextSpeechDetected {
-            return "Metin dışı konuşma • Bekleniyor"
-        }
-        if viewModel.isListening {
-            if viewModel.stats.wordsPerMinute > 0 {
-                return "Dinleniyor • \(viewModel.stats.wordsPerMinute) kelime/dk"
-            }
-            return "Dinleniyor"
-        }
-        if viewModel.isSimulating {
-            if viewModel.stats.wordsPerMinute > 0 {
-                return "Demo okuma • \(viewModel.stats.wordsPerMinute) kelime/dk"
-            }
-            return "Demo okuma"
-        }
-        return "Hazır"
-    }
-
     var body: some View {
-        mainCapsuleView
-            .padding(.bottom, 8)
-            .animation(.easeInOut(duration: 0.2), value: shouldShowLiveStatusRow)
+        VStack(spacing: 8) {
+            if shouldShowStatusPill {
+                statusPillView
+            }
+            mainCapsuleView
+        }
+        .padding(.bottom, 8)
+        .animation(.easeInOut(duration: 0.2), value: shouldShowStatusPill)
+    }
+
+    @ViewBuilder
+    private var statusPillView: some View {
+        HStack(spacing: 8) {
+            if viewModel.isListening {
+                audioLevelMeter
+            } else if viewModel.isImportingPDF {
+                ProgressView()
+                    .controlSize(.mini)
+            } else {
+                Image(systemName: viewModel.isOffTextSpeechDetected ? "person.wave.2" : "play.circle.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(viewModel.isOffTextSpeechDetected ? Color.orange : Color.accentColor)
+            }
+
+            Text(viewModel.statusBanner)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(viewModel.isOffTextSpeechDetected ? Color.orange : Color.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            if viewModel.isListening || viewModel.isSimulating {
+                Spacer(minLength: 4)
+                Text("\(viewModel.stats.wordsPerMinute) WPM")
+                    .font(.caption2.bold().monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+        )
+        .padding(.horizontal, 16)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private var mainCapsuleView: some View {
-        VStack(spacing: 8) {
-            if shouldShowLiveStatusRow {
-                integratedStatusStrip
-            }
-
+        VStack(spacing: 6) {
             ProgressView(value: viewModel.progressPercentage)
                 .tint(viewModel.settings.highlightColor.swiftUIColor)
-                .scaleEffect(x: 1, y: 0.8, anchor: .center)
+                .scaleEffect(x: 1, y: 0.75, anchor: .center)
                 .padding(.horizontal, 14)
                 .accessibilityLabel("Okuma ilerlemesi")
                 .accessibilityValue("Yüzde \(Int(viewModel.progressPercentage * 100))")
@@ -77,55 +79,15 @@ struct ControlBarView: View {
             }
             .padding(.horizontal, 10)
         }
-        .padding(.top, shouldShowLiveStatusRow ? 10 : 8)
+        .padding(.top, 8)
         .padding(.bottom, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
         )
-        .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
+        .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
         .padding(.horizontal, 16)
-    }
-
-    private var integratedStatusStrip: some View {
-        HStack(spacing: 8) {
-            if viewModel.isImportingPDF {
-                ProgressView()
-                    .controlSize(.mini)
-            } else {
-                Circle()
-                    .fill(liveStatusColor)
-                    .frame(width: 8, height: 8)
-                    .accessibilityHidden(true)
-            }
-
-            Text(liveStatusText)
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(viewModel.isOffTextSpeechDetected ? Color.orange : Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-
-            Spacer(minLength: 4)
-
-            if viewModel.isListening {
-                audioLevelMeter
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(
-            Capsule()
-                .fill(Color(.secondarySystemBackground).opacity(0.85))
-                .overlay(
-                    Capsule()
-                        .strokeBorder(liveStatusColor.opacity(0.28), lineWidth: 0.75)
-                )
-        )
-        .padding(.horizontal, 10)
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(liveStatusText)
     }
 
     @ViewBuilder
@@ -137,8 +99,8 @@ struct ControlBarView: View {
                 Label("İptal", systemImage: "xmark")
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
-                    .frame(minHeight: 44)
                     .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
                     .background(Color.red.opacity(0.14), in: Capsule())
                     .foregroundStyle(.red)
             }
@@ -157,10 +119,10 @@ struct ControlBarView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                .frame(minWidth: 58, minHeight: 44)
+                .frame(minWidth: 56, minHeight: 44)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Color.primary.opacity(0.08), in: Capsule())
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(0.06), in: Capsule())
                 .foregroundStyle(.primary)
             }
             .buttonStyle(.plain)
@@ -183,7 +145,8 @@ struct ControlBarView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
             .background(viewModel.isListening ? Color.red : Color.accentColor, in: Capsule())
             .foregroundStyle(.white)
         }
@@ -202,7 +165,7 @@ struct ControlBarView: View {
             Image(systemName: "sparkles")
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 44, height: 44)
-                .background(Color.primary.opacity(0.08), in: Circle())
+                .background(Color.primary.opacity(0.06), in: Circle())
                 .contentShape(Circle())
                 .foregroundStyle(Color.accentColor)
         }
@@ -220,7 +183,7 @@ struct ControlBarView: View {
                 .font(.subheadline.weight(.semibold))
                 .frame(width: 44, height: 44)
                 .background(
-                    viewModel.isSimulating ? Color.orange : Color.primary.opacity(0.08),
+                    viewModel.isSimulating ? Color.orange : Color.primary.opacity(0.06),
                     in: Circle()
                 )
                 .foregroundStyle(viewModel.isSimulating ? Color.white : Color.primary)
@@ -243,7 +206,7 @@ struct ControlBarView: View {
                     .animation(.linear(duration: 0.08), value: viewModel.audioInputLevel)
             }
         }
-        .frame(width: 28, height: 5)
+        .frame(width: 24, height: 5)
         .accessibilityHidden(true)
     }
 }

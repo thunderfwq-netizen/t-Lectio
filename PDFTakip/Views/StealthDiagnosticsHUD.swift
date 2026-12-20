@@ -49,7 +49,7 @@ struct StealthDiagnosticsHUD: View {
                     let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.screen.bounds ?? CGRect(x: 0, y: 0, width: 393, height: 852)
                     let activeWidth: CGFloat = isExpanded ? 248 : 176
                     let maxX = max(0, screen.width - activeWidth - 24)
-                    let maxY = max(0, screen.height - 270)
+                    let maxY = max(0, screen.height - 220)
                     committedOffset.width = max(0, min(maxX, committedOffset.width + value.translation.width))
                     committedOffset.height = max(0, min(maxY, committedOffset.height + value.translation.height))
                     dragOffset = .zero
@@ -95,13 +95,13 @@ struct StealthDiagnosticsHUD: View {
         .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
-        .background(.regularMaterial, in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
         .overlay(
             Capsule()
-                .strokeBorder(healthColor.opacity(0.48), lineWidth: 0.85)
+                .strokeBorder(healthColor.opacity(0.35), lineWidth: 0.6)
         )
         .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
-        .opacity(0.95)
+        .opacity(0.84)
         .contentShape(Capsule())
         .onTapGesture {
             triggerHaptic(.light)
@@ -194,12 +194,12 @@ struct StealthDiagnosticsHUD: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(13)
+        .padding(11)
         .frame(width: 248)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(healthColor.opacity(0.45), lineWidth: 0.9)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(healthColor.opacity(0.38), lineWidth: 0.7)
         )
         .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
     }

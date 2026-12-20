@@ -146,22 +146,6 @@ struct ContentView: View {
         }
     }
 
-    private var dynamicReaderBottomInset: CGFloat {
-        let hasLiveStatus = viewModel.isImportingPDF
-            || viewModel.isListening
-            || viewModel.isSimulating
-            || viewModel.isOffTextSpeechDetected
-        let hasFailedPage = !viewModel.pendingFailedOCRPages.isEmpty
-        if hasFailedPage && hasLiveStatus {
-            return 250
-        } else if hasFailedPage {
-            return 216
-        } else if hasLiveStatus {
-            return 168
-        }
-        return 132
-    }
-
     private var mainStageView: some View {
         ZStack(alignment: .bottom) {
             readerContentArea
@@ -199,7 +183,6 @@ struct ContentView: View {
                         autoScrollSmoothness: viewModel.settings.autoScrollSmoothness,
                         zoomCommand: zoomCommand,
                         spotlightFlashToken: viewModel.spotlightFlashToken,
-                        bottomContentInset: dynamicReaderBottomInset,
                         onTapWordIndex: { index in
                             viewModel.jumpToWord(index: index)
                         },
@@ -229,7 +212,6 @@ struct ContentView: View {
                         lineSpacing: viewModel.settings.focusLineSpacing,
                         dimPastWords: viewModel.settings.dimPastWords,
                         spotlightFlashToken: viewModel.spotlightFlashToken,
-                        bottomContentInset: dynamicReaderBottomInset,
                         onTapWord: { index in
                             viewModel.jumpToWord(index: index)
                         },
@@ -376,49 +358,28 @@ struct ContentView: View {
     private var bottomControlSection: some View {
         VStack(spacing: 8) {
             if let failedPage = viewModel.pendingFailedOCRPages.first {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "doc.viewfinder")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.orange)
-                            .padding(.top, 1)
-                        Text("Bu sayfa taranmış görsel içeriyor, metin okunamadı.")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    Text("Sayfa \(failedPage + 1) OCR okuyamadı")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button("Atla") {
+                        viewModel.skipFailedOCRPage(failedPage)
                     }
-
-                    HStack(spacing: 8) {
-                        Button {
-                            viewModel.skipFailedOCRPage(failedPage)
-                        } label: {
-                            Text("Sonraki Sayfaya Geç")
-                                .font(.footnote.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .foregroundStyle(.primary)
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            viewModel.showManualOCRPageSheet = true
-                        } label: {
-                            Text("Metni Elle Ekle")
-                                .font(.footnote.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .foregroundStyle(.white)
-                        }
-                        .buttonStyle(.plain)
+                    .font(.caption.weight(.semibold))
+                    Button("Metin Gir") {
+                        viewModel.showManualOCRPageSheet = true
                     }
+                    .font(.caption.weight(.semibold))
                 }
-                .padding(12)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(Color.orange.opacity(0.30), lineWidth: 0.75)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
                 )
-                .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
                 .padding(.horizontal, 16)
             }
 
@@ -445,7 +406,7 @@ struct ContentView: View {
             Image(systemName: "brain.head.profile")
                 .font(.body.weight(.medium))
         }
-        .accessibilityLabel("Okuma Gelişimi")
+        .accessibilityLabel("t'Learning Intelligence")
         .accessibilityIdentifier("learningButton")
     }
 
@@ -616,12 +577,12 @@ private struct ManualOCRPageSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Sayfa \(pageNumber) Metni") {
+                Section("Sayfa \(pageNumber) için Manuel Metin") {
                     TextEditor(text: $manualText)
                         .frame(minHeight: 160)
                 }
             }
-            .navigationTitle("Metni Elle Ekle")
+            .navigationTitle("OCR Başarısız Sayfa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
