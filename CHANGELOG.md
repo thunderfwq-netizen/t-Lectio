@@ -2,7 +2,7 @@
 
 Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçiminde belgeler.
 
-## [Unreleased]
+## [1.0.1] 2026-21-12
 
 ### Added
 - **Çoklu Bulut STT Sağlayıcıları:** Deepgram Nova-3'e ek olarak 6 bulut konuşma tanıma sağlayıcısı (`Speechmatics`, `AssemblyAI`, `Google Cloud STT`, `Gladia`, `Azure AI Speech`, `ElevenLabs Scribe`), tek motorlu API anahtarı yönetimi, resmi konsol kısayolları ve yerel harcama/kota takipçisi (`CloudSTTUsageStore`).
@@ -20,5 +20,5 @@ Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelo
 - **CI/CD:** `.github/workflows/build-ios.yml` her push/PR'da tüm birim test hedefini (`-only-testing:PDFTakipTests`) çalıştıracak, sabitlenmiş `XcodeGen 2.42.0` kullanacak ve isteğe bağlı SwiftLint denetimi yapacak şekilde güncellendi.
 - **Cihaz Test Matrisi:** `DEVICE_TEST_MATRIX.md` minimum sürümü `iOS 18.0+` olarak hizalandı.
 
-## [1.0.0] - 2026-01-01
+## [1.0.0] - 2026-20-12
 - İlk sürüm: iOS 18.0+ PDFKit canlı kelime takibi, Apple cihaz içi konuşma tanıma, Deepgram WebSocket akışı, Vision OCR, Picture-in-Picture küçük kartı, sıra/isim uyarıları ve Gemini destekli kelime anlamlandırma.
