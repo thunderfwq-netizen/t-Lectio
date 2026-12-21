@@ -332,16 +332,22 @@ extension ReaderViewModel {
                 guard !TextNormalizer.shortStopWords.contains(rawTok) else { continue }
                 let tok = foldTurkishDiacritics(rawTok)
                 if kw.count == 3 {
-                    if tok.count == 3, kwSkel.count >= 2, TextNormalizer.phoneticSkeleton(tok) == kwSkel {
-                        return true
+                    if tok.count == 3 {
+                        if (kwSkel.count >= 2 && TextNormalizer.phoneticSkeleton(tok) == kwSkel)
+                            || damerauSimilarity(tok, kw) >= 0.66 {
+                            return true
+                        }
                     }
                 } else if kw.count >= 5 {
                     if tok.count >= 4 {
-                        if damerauSimilarity(tok, kw) >= 0.65 {
+                        if damerauSimilarity(tok, kw) >= 0.65 || tok == String(kw.dropFirst()) {
                             return true
                         }
-                        if tok == String(kw.dropFirst()) {
-                            return true
+                        for suf in turkishVowelSuffixes where tok.hasSuffix(suf) {
+                            let stripped = String(tok.dropLast(suf.count))
+                            if stripped.count >= 4 && damerauSimilarity(stripped, kw) >= 0.65 {
+                                return true
+                            }
                         }
                     }
                 }
