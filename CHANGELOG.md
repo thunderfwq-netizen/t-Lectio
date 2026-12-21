@@ -2,7 +2,7 @@
 
 Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimine ve [Semantic Versioning](https://semver.org/lang/tr/) kurallarına uygun olarak belgeler.
 
-## [1.0.1] - 2026-12-21
+## [Unreleased] - 2026-12-21
 
 ### Added
 - **Çoklu Bulut STT Sağlayıcıları:** Deepgram Nova-3'e ek olarak 6 bulut konuşma tanıma sağlayıcısı (`Speechmatics`, `AssemblyAI`, `Google Cloud STT`, `Gladia`, `Azure AI Speech`, `ElevenLabs Scribe`), tek motorlu API anahtarı yönetimi, resmi konsol kısayolları ve yerel harcama/kota takipçisi (`CloudSTTUsageStore`).
