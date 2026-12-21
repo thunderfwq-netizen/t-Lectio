@@ -1,5 +1,6 @@
 import Foundation
 import AVFAudio
+import Network
 
 /// Konuşma motorlarını (Apple SpeechAnalyzer, Apple SFSpeechRecognizer, Deepgram Nova-3 ve
 /// diğer bulut STT sağlayıcıları) ve BackgroundAudioManager yaşam döngüsünü ReaderViewModel'den ayıran bağımsız ses koordinatörü.
@@ -14,8 +15,22 @@ final class SpeechPipelineCoordinator {
     private(set) var isListening: Bool = false
     private var isStarting: Bool = false
     private var startGeneration: UInt64 = 0
+    private struct PendingCloudRecovery {
+        let engine: STTEngineMode
+        let apiKey: String
+        let settings: AppSettings
+        let keyterms: [String]
+        let hints: [String]
+        let generation: UInt64
+        let enteredAt: Date
+    }
+
     private var startTask: Task<Void, Never>?
     private var fallbackTask: Task<Void, Never>?
+    private var pendingCloudRecovery: PendingCloudRecovery?
+    private var recoveryMonitor: NWPathMonitor?
+    private var recoveryTask: Task<Void, Never>?
+    private var lastRecoveryAttemptAt: Date = .distantPast
 
     var onTranscript: ((String, Bool) -> Void)?
     var onStatusChange: ((String) -> Void)?
@@ -40,6 +55,24 @@ final class SpeechPipelineCoordinator {
     func prewarmDeepgramIfNeeded(settings: AppSettings) {
         guard settings.sttEngine == .deepgramCloud else { return }
         deepgramSTT.prewarmConnection()
+    }
+
+    /// Kullanıcı çevrimdışı yedekteyken Ayarlar'dan motoru değiştirdiyse bekleyen bulut dönüşünü iptal eder veya güncel ayarları senkronlar.
+    func syncActiveSettings(_ newSettings: AppSettings) {
+        guard let pending = pendingCloudRecovery else { return }
+        if newSettings.sttEngine != pending.engine {
+            cancelCloudRecoveryMonitor()
+        } else {
+            pendingCloudRecovery = PendingCloudRecovery(
+                engine: pending.engine,
+                apiKey: pending.apiKey,
+                settings: newSettings,
+                keyterms: pending.keyterms,
+                hints: pending.hints,
+                generation: pending.generation,
+                enteredAt: pending.enteredAt
+            )
+        }
     }
 
     func runDiagnosticTest(settings: AppSettings) async -> String {
@@ -194,6 +227,7 @@ final class SpeechPipelineCoordinator {
         startTask = nil
         fallbackTask?.cancel()
         fallbackTask = nil
+        cancelCloudRecoveryMonitor()
         isStarting = false
         audioManager.stopEngine(deactivateSession: !keepSessionForPiP)
         appleAnalyzerSTT.stop()
@@ -390,6 +424,8 @@ final class SpeechPipelineCoordinator {
                 Task { @MainActor [weak self] in
                     self?.fallbackFromDeepgramToAppleSTT(
                         reason: reason,
+                        apiKey: apiKey,
+                        keyterms: keyterms,
                         settings: settings,
                         hints: fallbackHints,
                         expectedGeneration: expectedGeneration
@@ -460,6 +496,7 @@ final class SpeechPipelineCoordinator {
                 Task { @MainActor [weak self] in
                     self?.fallbackFromCloudSTTToAppleSTT(
                         engine: engine,
+                        apiKey: apiKey,
                         reason: reason,
                         settings: settings,
                         hints: fallbackHints,
@@ -498,13 +535,23 @@ final class SpeechPipelineCoordinator {
         }
     }
 
+    private func shouldAutoRecoverCloud(for reason: String) -> Bool {
+        let lower = reason.lowercased()
+        // Kimlik doğrulama veya bakiye hatalarında ağ dönünce sonsuz yeniden deneme yapma
+        let nonRecoverableHints = ["401", "403", "anahtar", "yetkisiz", "bakiye", "kota", "quota", "unauthorized"]
+        return !nonRecoverableHints.contains { lower.contains($0) }
+    }
+
     private func fallbackFromDeepgramToAppleSTT(
         reason: String,
+        apiKey: String,
+        keyterms: [String],
         settings: AppSettings,
         hints: [String],
         expectedGeneration: UInt64
     ) {
         guard isListening, startGeneration == expectedGeneration, fallbackTask == nil else { return }
+        cancelCloudRecoveryMonitor()
         onStatusChange?("Deepgram bağlantısı koptu — Apple Speech'e geçiliyor...")
         deepgramSTT.stop()
         audioManager.stopEngine(deactivateSession: false)
@@ -524,18 +571,34 @@ final class SpeechPipelineCoordinator {
             self.startWithClassicAppleSTT(settings: settings, hints: hints)
             guard self.isListening else { return }
             self.onSessionRotated?()
-            self.onStatusChange?("Deepgram bağlantısı koptu — Apple Speech ile devam ediliyor")
+            self.onStatusChange?("Çevrimdışı (Apple Speech) — internet gelince Deepgram'a dönülecek")
+
+            if self.shouldAutoRecoverCloud(for: reason) {
+                self.armCloudRecoveryMonitor(
+                    PendingCloudRecovery(
+                        engine: .deepgramCloud,
+                        apiKey: apiKey,
+                        settings: settings,
+                        keyterms: keyterms,
+                        hints: hints,
+                        generation: expectedGeneration,
+                        enteredAt: Date()
+                    )
+                )
+            }
         }
     }
 
     private func fallbackFromCloudSTTToAppleSTT(
         engine: STTEngineMode,
+        apiKey: String,
         reason: String,
         settings: AppSettings,
         hints: [String],
         expectedGeneration: UInt64
     ) {
         guard isListening, startGeneration == expectedGeneration, fallbackTask == nil else { return }
+        cancelCloudRecoveryMonitor()
         onStatusChange?("\(engine.shortDisplayName) bağlantısı koptu — Apple Speech'e geçiliyor...")
         cloudSTT.stop()
         audioManager.stopEngine(deactivateSession: false)
@@ -555,7 +618,102 @@ final class SpeechPipelineCoordinator {
             self.startWithClassicAppleSTT(settings: settings, hints: hints)
             guard self.isListening else { return }
             self.onSessionRotated?()
-            self.onStatusChange?("\(engine.shortDisplayName) bağlantısı koptu — Apple Speech ile devam ediliyor")
+            self.onStatusChange?("Çevrimdışı (Apple Speech) — internet gelince \(engine.shortDisplayName) motoruna dönülecek")
+
+            if self.shouldAutoRecoverCloud(for: reason) {
+                self.armCloudRecoveryMonitor(
+                    PendingCloudRecovery(
+                        engine: engine,
+                        apiKey: apiKey,
+                        settings: settings,
+                        keyterms: [],
+                        hints: hints,
+                        generation: expectedGeneration,
+                        enteredAt: Date()
+                    )
+                )
+            }
         }
+    }
+
+    // MARK: - Ağ Geri Gelince Otomatik Bulut Motoruna Dönüş (Auto-Failback)
+    private func armCloudRecoveryMonitor(_ recovery: PendingCloudRecovery) {
+        cancelCloudRecoveryMonitor()
+        pendingCloudRecovery = recovery
+
+        let monitor = NWPathMonitor()
+        let queue = DispatchQueue(label: "com.tlectio.speech.cloudrecovery", qos: .utility)
+        var sawUnsatisfied = false
+
+        monitor.pathUpdateHandler = { [weak self] path in
+            let isSatisfied = (path.status == .satisfied)
+            if !isSatisfied {
+                sawUnsatisfied = true
+                return
+            }
+            let transitionedFromOffline = sawUnsatisfied
+            Task { @MainActor [weak self] in
+                guard let self,
+                      let pending = self.pendingCloudRecovery,
+                      self.isListening,
+                      self.startGeneration == pending.generation else { return }
+
+                // Uçak modu kapandığında veya kısa kopma sonrası DNS/Wi-Fi oturması için debounce
+                let elapsedSinceFallback = Date().timeIntervalSince(pending.enteredAt)
+                guard transitionedFromOffline || elapsedSinceFallback >= 6.0 else { return }
+
+                let cooldownRemaining = max(0, 8.0 - Date().timeIntervalSince(self.lastRecoveryAttemptAt))
+                let waitSeconds = max(1.8, cooldownRemaining)
+
+                self.recoveryTask?.cancel()
+                self.recoveryTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(waitSeconds * 1_000_000_000))
+                    guard !Task.isCancelled,
+                          let self,
+                          let activePending = self.pendingCloudRecovery,
+                          self.isListening,
+                          self.startGeneration == activePending.generation else { return }
+                    self.performCloudRecovery(activePending)
+                }
+            }
+        }
+        monitor.start(queue: queue)
+        recoveryMonitor = monitor
+    }
+
+    private func performCloudRecovery(_ recovery: PendingCloudRecovery) {
+        cancelCloudRecoveryMonitor()
+        lastRecoveryAttemptAt = Date()
+
+        onStatusChange?("İnternet geri geldi — \(recovery.engine.shortDisplayName) yeniden bağlanıyor...")
+        appleSTT.stop()
+        audioManager.stopEngine(deactivateSession: false)
+        onSessionRotated?()
+
+        if recovery.engine == .deepgramCloud {
+            startWithDeepgram(
+                apiKey: recovery.apiKey,
+                settings: recovery.settings,
+                keyterms: recovery.keyterms,
+                fallbackHints: recovery.hints,
+                expectedGeneration: recovery.generation
+            )
+        } else {
+            startWithCloudSTT(
+                engine: recovery.engine,
+                apiKey: recovery.apiKey,
+                settings: recovery.settings,
+                fallbackHints: recovery.hints,
+                expectedGeneration: recovery.generation
+            )
+        }
+    }
+
+    private func cancelCloudRecoveryMonitor() {
+        recoveryTask?.cancel()
+        recoveryTask = nil
+        recoveryMonitor?.cancel()
+        recoveryMonitor = nil
+        pendingCloudRecovery = nil
     }
 }

@@ -17,8 +17,11 @@ struct BackupExportDocument: Transferable {
     let data: Data
 
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .json) { doc in
-            doc.data
+        FileRepresentation(exportedContentType: .json) { doc in
+            let tempURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("tLectio_Yedek.json")
+            try doc.data.write(to: tempURL, options: [.atomic])
+            return SentTransferredFile(tempURL)
         }
         .suggestedFileName("tLectio_Yedek.json")
     }
@@ -327,16 +330,54 @@ final class PersistenceStore {
         defer {
             if didAccess { securityScopedURL.stopAccessingSecurityScopedResource() }
         }
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: securityScopedURL.path),
-           let fileSize = attrs[.size] as? NSNumber,
-           fileSize.int64Value > 25 * 1024 * 1024 {
-            throw NSError(domain: "com.tlectio.backup", code: 413, userInfo: [NSLocalizedDescriptionKey: "Yedek dosyası 25 MB sınırını aşıyor."])
+
+        // iCloud Drive ve Dosyalar sağlayıcıları için NSFileCoordinator ile güvenli okuma
+        var coordinationError: NSError?
+        var readResult: Result<Data, Error>?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(readingItemAt: securityScopedURL, options: .withoutChanges, error: &coordinationError) { coordinatedURL in
+            do {
+                if let attrs = try? FileManager.default.attributesOfItem(atPath: coordinatedURL.path),
+                   let fileSize = attrs[.size] as? NSNumber,
+                   fileSize.int64Value > 25 * 1024 * 1024 {
+                    throw NSError(domain: "com.tlectio.backup", code: 413, userInfo: [NSLocalizedDescriptionKey: "Yedek dosyası 25 MB sınırını aşıyor."])
+                }
+                let raw = try Data(contentsOf: coordinatedURL, options: .mappedIfSafe)
+                readResult = .success(raw)
+            } catch {
+                readResult = .failure(error)
+            }
         }
-        let data = try Data(contentsOf: securityScopedURL)
+        if let coordinationError {
+            throw coordinationError
+        }
+        var data: Data
+        switch readResult {
+        case .success(let raw):
+            data = raw
+        case .failure(let error):
+            throw error
+        case .none:
+            data = try Data(contentsOf: securityScopedURL)
+        }
+
         guard data.count <= 25 * 1024 * 1024 else {
             throw NSError(domain: "com.tlectio.backup", code: 413, userInfo: [NSLocalizedDescriptionKey: "Yedek dosyası 25 MB sınırını aşıyor."])
         }
-        let payload = try JSONDecoder().decode(AppBackupPayload.self, from: data)
+        // Harici editörlerden gelen olası UTF-8 BOM önekini temizle
+        if data.count >= 3, data[0] == 0xEF, data[1] == 0xBB, data[2] == 0xBF {
+            data = data.dropFirst(3)
+        }
+        let payload: AppBackupPayload
+        do {
+            payload = try JSONDecoder().decode(AppBackupPayload.self, from: data)
+        } catch {
+            throw NSError(
+                domain: "com.tlectio.backup",
+                code: 422,
+                userInfo: [NSLocalizedDescriptionKey: "Seçilen dosya geçerli bir t'Lectio JSON yedeği değil."]
+            )
+        }
 
         // Tüm JSON verilerini diske dokunmadan önce bellekte serileştir
         let encoder = JSONEncoder()

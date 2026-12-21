@@ -370,6 +370,11 @@ struct BackupSettingsSubpage: View {
 
     @State private var showBackupImporter: Bool = false
     @State private var cachedBackupDoc: BackupExportDocument = BackupExportDocument(data: Data())
+    @State private var importFeedbackTitle: String = ""
+    @State private var importFeedbackMessage: String = ""
+    @State private var showImportFeedbackAlert: Bool = false
+    @State private var lastStatusMessage: String?
+    @State private var lastStatusIsError: Bool = false
 
     var body: some View {
         Form {
@@ -394,6 +399,19 @@ struct BackupSettingsSubpage: View {
                 Text("Ayarların, okuma geçmişin, kelime defterin ve öğrenme istatistiklerin tek bir JSON dosyasına kaydedilir.")
                     .fixedSize(horizontal: false, vertical: true)
             }
+
+            if let lastStatusMessage {
+                Section {
+                    HStack(spacing: 10) {
+                        Image(systemName: lastStatusIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .foregroundStyle(lastStatusIsError ? .orange : .green)
+                        Text(lastStatusMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle("Veri ve Yedekleme")
@@ -403,14 +421,43 @@ struct BackupSettingsSubpage: View {
         }
         .fileImporter(
             isPresented: $showBackupImporter,
-            allowedContentTypes: [.json],
+            allowedContentTypes: [.json, .plainText, .data],
             allowsMultipleSelection: false
         ) { result in
-            if case .success(let urls) = result, let url = urls.first {
-                viewModel.importBackup(from: url)
-                draftSettings = viewModel.settings
-                cachedBackupDoc = viewModel.exportBackupDocument()
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                switch viewModel.importBackup(from: url) {
+                case .success(let summary):
+                    draftSettings = viewModel.settings
+                    cachedBackupDoc = viewModel.exportBackupDocument()
+                    let msg = "Ayarlar, \(summary.progressCount) PDF ilerlemesi, \(summary.historyCount) okuma oturumu ve \(summary.vocabularyCount) kelime başarıyla geri yüklendi."
+                    lastStatusMessage = msg
+                    lastStatusIsError = false
+                    importFeedbackTitle = "Yedek Geri Yüklendi"
+                    importFeedbackMessage = msg
+                    showImportFeedbackAlert = true
+                case .failure(let error):
+                    let msg = error.localizedDescription
+                    lastStatusMessage = "Yüklenemedi: \(msg)"
+                    lastStatusIsError = true
+                    importFeedbackTitle = "Yedek Geri Yüklenemedi"
+                    importFeedbackMessage = msg
+                    showImportFeedbackAlert = true
+                }
+            case .failure(let error):
+                let msg = "Dosya seçilemedi: \(error.localizedDescription)"
+                lastStatusMessage = msg
+                lastStatusIsError = true
+                importFeedbackTitle = "Dosya Seçilemedi"
+                importFeedbackMessage = msg
+                showImportFeedbackAlert = true
             }
+        }
+        .alert(importFeedbackTitle, isPresented: $showImportFeedbackAlert) {
+            Button("Tamam", role: .cancel) {}
+        } message: {
+            Text(importFeedbackMessage)
         }
     }
 }

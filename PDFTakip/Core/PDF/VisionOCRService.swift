@@ -71,6 +71,7 @@ final class VisionOCRService: Sendable {
             )
 
             let rendererFormat = UIGraphicsImageRendererFormat()
+            rendererFormat.preferredRange = .standard
             rendererFormat.scale = 1.0
             rendererFormat.opaque = true
 

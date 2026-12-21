@@ -50,6 +50,7 @@ extension ReaderViewModel {
 
         settings = newSettings
         persistence.saveSettings(newSettings)
+        speechPipeline.syncActiveSettings(newSettings)
         syncIdleTimer()
         refreshPiPCard()
 
@@ -257,7 +258,14 @@ extension ReaderViewModel {
         return BackupExportDocument(data: persistence.exportBackupData(learningTelemetry: learningStore.snapshotData()))
     }
 
-    func importBackup(from url: URL) {
+    struct BackupImportSummary {
+        let historyCount: Int
+        let vocabularyCount: Int
+        let progressCount: Int
+    }
+
+    @discardableResult
+    func importBackup(from url: URL) -> Result<BackupImportSummary, Error> {
         do {
             let payload = try persistence.importBackup(from: url)
             settings = payload.settings
@@ -272,8 +280,16 @@ extension ReaderViewModel {
                 jumpToWord(index: saved.currentWordIndex, announce: false)
             }
             statusBanner = "Yedek başarıyla geri yüklendi"
+            return .success(
+                BackupImportSummary(
+                    historyCount: payload.history.count,
+                    vocabularyCount: payload.vocabulary.count,
+                    progressCount: payload.progressMap.count
+                )
+            )
         } catch {
             presentAlert("Yedek geri yüklenemedi: \(error.localizedDescription)")
+            return .failure(error)
         }
     }
 

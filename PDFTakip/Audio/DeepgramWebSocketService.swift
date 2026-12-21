@@ -21,6 +21,7 @@ final class DeepgramWebSocketService {
     private var sourceFormat: AVAudioFormat?
     private var reusablePCMBuffer: AVAudioPCMBuffer?
     private var keepAliveTimer: Timer?
+    private var missedPingCount = 0
 
     private var pendingBatchData = Data()
     private var preRollChunks: [Data] = []
@@ -409,6 +410,7 @@ final class DeepgramWebSocketService {
             switch result {
             case .success(let message):
                 self.sendLock.lock()
+                self.missedPingCount = 0
                 let wasReconnecting = self.reconnectAttempts > 0
                 if wasReconnecting { self.reconnectAttempts = 0 }
                 let needsFlush = !self.isSocketOpen
@@ -511,15 +513,49 @@ final class DeepgramWebSocketService {
             guard let self = self else { return }
             self.sendLock.lock()
             let active = self.isActive
+            self.missedPingCount = 0
             self.sendLock.unlock()
             guard active else { return }
             self.keepAliveTimer?.invalidate()
             self.keepAliveTimer = Timer.scheduledTimer(withTimeInterval: 4.5, repeats: true) { [weak self] _ in
                 guard let self = self else { return }
                 self.sendLock.lock()
-                let task = (self.isActive && self.isSocketOpen) ? self.webSocketTask : nil
+                guard self.isActive, self.isSocketOpen, let task = self.webSocketTask else {
+                    self.sendLock.unlock()
+                    return
+                }
+                self.missedPingCount += 1
+                let staleSocket = self.missedPingCount >= 3
                 self.sendLock.unlock()
-                task?.send(.string(#"{"type":"KeepAlive"}"#)) { _ in }
+
+                if staleSocket {
+                    // Yarı-açık (zombie) TCP soketini zorla kapat → anında reconnect/fallback tetikle
+                    task.cancel(with: .abnormalClosure, reason: nil)
+                    return
+                }
+
+                task.send(.string(#"{"type":"KeepAlive"}"#)) { [weak self] error in
+                    if error != nil {
+                        self?.sendLock.lock()
+                        let stillSame = (self?.webSocketTask === task)
+                        self?.sendLock.unlock()
+                        if stillSame {
+                            task.cancel(with: .abnormalClosure, reason: nil)
+                        }
+                    }
+                }
+                task.sendPing { [weak self] error in
+                    guard let self else { return }
+                    self.sendLock.lock()
+                    let stillSame = (self.webSocketTask === task)
+                    if error == nil && stillSame {
+                        self.missedPingCount = 0
+                    }
+                    self.sendLock.unlock()
+                    if error != nil && stillSame {
+                        task.cancel(with: .abnormalClosure, reason: nil)
+                    }
+                }
             }
             if let timer = self.keepAliveTimer {
                 RunLoop.main.add(timer, forMode: .common)

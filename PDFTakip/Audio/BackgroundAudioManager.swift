@@ -23,9 +23,9 @@ enum AudioEngineError: LocalizedError {
 
 /// Ekran kilitliyken veya uygulama arka plandayken AVAudioEngine'i kesintisiz canlı tutan ses yöneticisi.
 final class BackgroundAudioManager {
-    private let audioEngine = AVAudioEngine()
+    private var audioEngine = AVAudioEngine()
     private let dspProcessor = ClassroomAudioProcessor()
-    private let lock = NSLock()
+    private let lock = NSRecursiveLock()
 
     private var bufferHandler: ((AVAudioPCMBuffer, AVAudioFormat) -> Void)?
     private var levelHandler: ((Float) -> Void)?
@@ -84,8 +84,6 @@ final class BackgroundAudioManager {
         isRunning = false
         bufferHandler = nil
         levelHandler = nil
-        lock.unlock()
-
         if isTapInstalled {
             audioEngine.inputNode.removeTap(onBus: 0)
             isTapInstalled = false
@@ -93,6 +91,7 @@ final class BackgroundAudioManager {
         if audioEngine.isRunning {
             audioEngine.stop()
         }
+        lock.unlock()
 
         if deactivateSession {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -126,15 +125,16 @@ final class BackgroundAudioManager {
     }
 
     private func installTapAndStart() throws {
+        lock.lock()
+        defer { lock.unlock() }
+
         let inputNode = audioEngine.inputNode
         if isTapInstalled {
             inputNode.removeTap(onBus: 0)
             isTapInstalled = false
         }
 
-        lock.lock()
         let hwVP = hardwareNoiseSuppression
-        lock.unlock()
         if inputNode.isVoiceProcessingEnabled != hwVP {
             if audioEngine.isRunning {
                 audioEngine.stop()
@@ -169,15 +169,17 @@ final class BackgroundAudioManager {
         audioEngine.prepare()
         do {
             try audioEngine.start()
-            lock.lock()
             isRunning = true
-            lock.unlock()
         } catch {
+            if isTapInstalled {
+                audioEngine.inputNode.removeTap(onBus: 0)
+                isTapInstalled = false
+            }
             throw AudioEngineError.engineStartFailed(error.localizedDescription)
         }
     }
 
-    // MARK: - Kesinti ve Rota Değişimi Yönetimi
+    // MARK: - Kesinti, Rota Değişimi ve Medya Servisi Sıfırlama Yönetimi
     private func registerNotifications() {
         NotificationCenter.default.addObserver(
             self,
@@ -191,6 +193,31 @@ final class BackgroundAudioManager {
             name: AVAudioSession.routeChangeNotification,
             object: AVAudioSession.sharedInstance()
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleMediaServicesReset(_:)),
+            name: AVAudioSession.mediaServicesWereResetNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+    }
+
+    private func rebuildAndRestartEngine(recreateEngine: Bool) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        if isTapInstalled {
+            audioEngine.inputNode.removeTap(onBus: 0)
+            isTapInstalled = false
+        }
+        if audioEngine.isRunning {
+            audioEngine.stop()
+        }
+        audioEngine.reset()
+        if recreateEngine {
+            audioEngine = AVAudioEngine()
+        }
+        dspProcessor.reset()
+        try configureAudioSession()
+        try installTapAndStart()
     }
 
     @objc private func handleInterruption(_ notification: Notification) {
@@ -202,10 +229,10 @@ final class BackgroundAudioManager {
 
         switch type {
         case .began:
+            lock.lock()
             if audioEngine.isRunning {
                 audioEngine.pause()
             }
-            lock.lock()
             let cb = interruptionBeganHandler
             lock.unlock()
             cb?()
@@ -219,17 +246,28 @@ final class BackgroundAudioManager {
             guard shouldBeRunning else { return }
 
             do {
-                try configureAudioSession()
-                if !audioEngine.isRunning {
-                    try installTapAndStart()
-                }
+                try rebuildAndRestartEngine(recreateEngine: false)
                 cb?()
             } catch {
-                lock.lock()
-                isRunning = false
-                let errCb = errorHandler
-                lock.unlock()
-                errCb?("Ses kesintisi sonrası mikrofon yeniden başlatılamadı: \(error.localizedDescription)")
+                // Telefon/Siri oturumu birkaç yüz ms geç kapanırsa tek seferlik güvenli yeniden deneme
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+                    guard let self else { return }
+                    self.lock.lock()
+                    let stillRunning = self.isRunning
+                    let retryCb = self.interruptionEndedHandler
+                    let errCb = self.errorHandler
+                    self.lock.unlock()
+                    guard stillRunning else { return }
+                    do {
+                        try self.rebuildAndRestartEngine(recreateEngine: false)
+                        retryCb?()
+                    } catch {
+                        self.lock.lock()
+                        self.isRunning = false
+                        self.lock.unlock()
+                        errCb?("Ses kesintisi sonrası mikrofon yeniden başlatılamadı: \(error.localizedDescription)")
+                    }
+                }
             }
 
         @unknown default:
@@ -249,18 +287,9 @@ final class BackgroundAudioManager {
             return
         }
 
-        if reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {
-            if isTapInstalled {
-                audioEngine.inputNode.removeTap(onBus: 0)
-                isTapInstalled = false
-            }
-            if audioEngine.isRunning {
-                audioEngine.stop()
-            }
-            dspProcessor.reset()
+        if reason == .oldDeviceUnavailable || reason == .newDeviceAvailable || reason == .override {
             do {
-                try configureAudioSession()
-                try installTapAndStart()
+                try rebuildAndRestartEngine(recreateEngine: false)
             } catch {
                 lock.lock()
                 isRunning = false
@@ -268,6 +297,23 @@ final class BackgroundAudioManager {
                 lock.unlock()
                 errCb?("Ses aygıtı değişimi sonrası mikrofon yeniden başlatılamadı: \(error.localizedDescription)")
             }
+        }
+    }
+
+    @objc private func handleMediaServicesReset(_ notification: Notification) {
+        lock.lock()
+        let shouldBeRunning = isRunning
+        let errCb = errorHandler
+        lock.unlock()
+        guard shouldBeRunning else { return }
+
+        do {
+            try rebuildAndRestartEngine(recreateEngine: true)
+        } catch {
+            lock.lock()
+            isRunning = false
+            lock.unlock()
+            errCb?("iOS medya servisi sıfırlandı ve mikrofon yeniden başlatılamadı: \(error.localizedDescription)")
         }
     }
 }

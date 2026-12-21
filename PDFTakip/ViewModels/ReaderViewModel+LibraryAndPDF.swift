@@ -159,7 +159,14 @@ extension ReaderViewModel {
                     targetURL,
                     documentID: item.documentID,
                     fileName: item.fileName,
-                    localeIdentifier: localeID
+                    localeIdentifier: localeID,
+                    shouldCancel: { !gate.isActive(myGen) },
+                    onStatusUpdate: { [weak self] progressMsg in
+                        DispatchQueue.main.async {
+                            guard let self, gate.isActive(myGen) else { return }
+                            self.statusBanner = progressMsg
+                        }
+                    }
                 )
                 guard gate.isActive(myGen) else { return }
                 DispatchQueue.main.async {
@@ -172,8 +179,10 @@ extension ReaderViewModel {
                 DispatchQueue.main.async {
                     guard let self, gate.isActive(myGen) else { return }
                     self.isImportingPDF = false
-                    self.statusBanner = "PDF açılamadı"
-                    self.presentAlert(error.localizedDescription)
+                    if (error as? PDFExtractionError) != .cancelled {
+                        self.statusBanner = "PDF açılamadı"
+                        self.presentAlert(error.localizedDescription)
+                    }
                 }
             }
         }

@@ -127,6 +127,7 @@ struct PDFKitContainerView: UIViewRepresentable {
         coordinator.clearExistingHighlight()
         coordinator.clearAllOverlayViews()
         uiView.pageOverlayViewProvider = nil
+        uiView.document = nil
     }
 
     final class Coordinator: NSObject, PDFPageOverlayViewProvider {

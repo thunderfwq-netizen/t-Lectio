@@ -518,15 +518,22 @@ final class PDFExtractor: Sendable {
                 try? FileManager.default.removeItem(at: candidate)
                 continue
             }
-            guard let data = try? Data(contentsOf: candidate) else { continue }
-            if let v2 = try? JSONDecoder().decode(CachedOCRDocument.self, from: data), !v2.tokens.isEmpty {
-                let rebuilt = Self.rebuildSentenceContexts(from: v2.tokens)
-                return (rebuilt, v2.failedOCRPages)
+            let decoded: (tokens: [WordToken], failedPages: [Int], needsLegacyMigration: Bool)? = autoreleasepool {
+                guard let data = try? Data(contentsOf: candidate, options: .mappedIfSafe) else { return nil }
+                if let v2 = try? JSONDecoder().decode(CachedOCRDocument.self, from: data), !v2.tokens.isEmpty {
+                    return (Self.rebuildSentenceContexts(from: v2.tokens), v2.failedOCRPages, false)
+                }
+                if let legacy = try? JSONDecoder().decode([WordToken].self, from: data), !legacy.isEmpty {
+                    return (legacy, [], true)
+                }
+                return nil
             }
-            if let legacy = try? JSONDecoder().decode([WordToken].self, from: data), !legacy.isEmpty {
-                // Eski formatı yeni Caches dizinine v2 olarak taşı
-                saveCachedOCRTokens(legacy, failedOCRPages: [], documentID: documentID, localeIdentifier: localeIdentifier)
-                return (legacy, [])
+            if let decoded {
+                if decoded.needsLegacyMigration {
+                    // Bellek haritası bırakıldıktan sonra eski formatı yeni Caches dizinine v2 olarak taşı
+                    saveCachedOCRTokens(decoded.tokens, failedOCRPages: [], documentID: documentID, localeIdentifier: localeIdentifier)
+                }
+                return (decoded.tokens, decoded.failedPages)
             }
         }
         return nil

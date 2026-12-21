@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 @preconcurrency import PDFKit
@@ -110,6 +111,7 @@ private struct PDFPageThumbnailCell: View {
     let pageIndex: Int
     let isSelected: Bool
 
+    @Environment(\.displayScale) private var displayScale
     @State private var thumbnail: UIImage?
 
     var body: some View {
@@ -156,35 +158,232 @@ private struct PDFPageThumbnailCell: View {
         }
         .contentShape(Rectangle())
         .task(id: "\(documentID)-\(pageIndex)") {
-            thumbnail = await PDFPageThumbnailCache.shared.thumbnail(
+            let rendered = await PDFPageThumbnailCache.shared.thumbnail(
                 for: pdfDocument,
                 documentID: documentID,
-                pageIndex: pageIndex
+                pageIndex: pageIndex,
+                displayScale: displayScale
             )
+            guard !Task.isCancelled else { return }
+            thumbnail = rendered
         }
     }
 }
 
-/// Küçük sayfa önizlemelerini bellek dostu sınırlı NSCache içinde tutan arka plan üreticisi.
+/// Atomik iptal ve tek-seferlik continuation kapısı: Swift @Sendable uyumlu,
+/// iptal/tamamlanma yarışında çift-resume veya sızıntıyı matematiksel olarak imkansız kılar.
+private final class ThumbnailTaskBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<UIImage?, Never>?
+    private var isCancelledFlag = false
+    private var didResume = false
+    let operation = BlockOperation()
+
+    /// Continuation bağlanır; öncesinde iptal geldiyse anında nil ile döner ve false döndürür.
+    func attach(_ continuation: CheckedContinuation<UIImage?, Never>) -> Bool {
+        lock.lock()
+        if isCancelledFlag {
+            didResume = true
+            lock.unlock()
+            continuation.resume(returning: nil)
+            return false
+        }
+        self.continuation = continuation
+        lock.unlock()
+        return true
+    }
+
+    func cancel() {
+        operation.cancel()
+        lock.lock()
+        isCancelledFlag = true
+        let cont = didResume ? nil : continuation
+        didResume = true
+        continuation = nil
+        lock.unlock()
+        cont?.resume(returning: nil)
+    }
+
+    func resumeOnce(with image: UIImage?) {
+        lock.lock()
+        let cont = didResume ? nil : continuation
+        didResume = true
+        continuation = nil
+        lock.unlock()
+        cont?.resume(returning: image)
+    }
+}
+
+/// Küçük sayfa önizlemelerini seri render kuyruğu, 8-bit sRGB (.standard), gerçek bayt sınırı (24 MB),
+/// görev iptali ve bellek baskısı temizliğiyle yöneten sıfır-sızıntılı önbellek.
 private final class PDFPageThumbnailCache: @unchecked Sendable {
     static let shared = PDFPageThumbnailCache()
 
-    private let cache: NSCache<NSString, UIImage> = {
-        let c = NSCache<NSString, UIImage>()
-        c.countLimit = 80
-        return c
-    }()
+    private let cache: NSCache<NSString, UIImage>
+    private let renderQueue: OperationQueue
+    private let pressureSource: DispatchSourceMemoryPressure
+    private var memoryWarningObserver: NSObjectProtocol?
+    private var backgroundObserver: NSObjectProtocol?
 
-    func thumbnail(for pdfDocument: PDFDocument, documentID: String, pageIndex: Int) async -> UIImage? {
+    private static let minimumSafeHeadroomBytes: Int = 60 * 1024 * 1024
+    private static let targetPointSize = CGSize(width: 96, height: 132)
+
+    private init() {
+        let c = NSCache<NSString, UIImage>()
+        c.name = "com.tlectio.pdfSidebarThumbnails"
+        c.countLimit = 80
+        c.totalCostLimit = 24 * 1024 * 1024
+        self.cache = c
+
+        let queue = OperationQueue()
+        queue.name = "com.tlectio.pdfSidebarThumbnails.serial"
+        queue.maxConcurrentOperationCount = 1
+        queue.qualityOfService = .utility
+        self.renderQueue = queue
+
+        let pressure = DispatchSource.makeMemoryPressureSource(
+            eventMask: [.warning, .critical],
+            queue: .global(qos: .utility)
+        )
+        pressure.setEventHandler { [weak c] in
+            c?.removeAllObjects()
+        }
+        pressure.resume()
+        self.pressureSource = pressure
+
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak c] _ in
+            c?.removeAllObjects()
+        }
+
+        backgroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak c] _ in
+            c?.removeAllObjects()
+        }
+    }
+
+    deinit {
+        renderQueue.cancelAllOperations()
+        pressureSource.cancel()
+        if let obs = memoryWarningObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        if let obs = backgroundObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+    }
+
+    func thumbnail(
+        for pdfDocument: PDFDocument,
+        documentID: String,
+        pageIndex: Int,
+        displayScale: CGFloat
+    ) async -> UIImage? {
         let key = "\(documentID)_\(pageIndex)" as NSString
         if let cached = cache.object(forKey: key) {
             return cached
         }
-        return await Task.detached(priority: .userInitiated) { [cache] () -> UIImage? in
-            guard let page = pdfDocument.page(at: pageIndex) else { return nil }
-            let image = page.thumbnail(of: CGSize(width: 192, height: 264), for: .mediaBox)
-            cache.setObject(image, forKey: key)
-            return image
-        }.value
+        if Task.isCancelled { return nil }
+
+        let safeScale = min(max(displayScale, 1.0), 2.0)
+        let box = ThumbnailTaskBox()
+
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard box.attach(continuation) else { return }
+
+                box.operation.addExecutionBlock { [weak self, weak box] in
+                    guard let self, let box, !box.operation.isCancelled else {
+                        box?.resumeOnce(with: nil)
+                        return
+                    }
+                    if let cached = self.cache.object(forKey: key) {
+                        box.resumeOnce(with: cached)
+                        return
+                    }
+                    let rendered: UIImage? = autoreleasepool {
+                        guard !box.operation.isCancelled, let page = pdfDocument.page(at: pageIndex) else {
+                            return nil
+                        }
+                        return Self.renderStandardRGBThumbnail(
+                            page: page,
+                            targetPointSize: Self.targetPointSize,
+                            scale: safeScale
+                        )
+                    }
+                    guard !box.operation.isCancelled else {
+                        box.resumeOnce(with: nil)
+                        return
+                    }
+                    if let rendered, Self.hasMemoryHeadroomForCaching() {
+                        self.cache.setObject(rendered, forKey: key, cost: Self.imageMemoryCost(rendered))
+                    }
+                    box.resumeOnce(with: rendered)
+                }
+
+                self.renderQueue.addOperation(box.operation)
+            }
+        } onCancel: {
+            box.cancel()
+        }
+    }
+
+    private static func hasMemoryHeadroomForCaching() -> Bool {
+        let available = os_proc_available_memory()
+        return available == 0 || Int(available) >= minimumSafeHeadroomBytes
+    }
+
+    /// 0°/90°/180°/270° döndürülmüş sayfaları 8-bit sRGB (.standard) ve opak kağıt zeminle çizer.
+    private static func renderStandardRGBThumbnail(
+        page: PDFPage,
+        targetPointSize: CGSize,
+        scale: CGFloat
+    ) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.preferredRange = .standard
+        format.opaque = true
+        format.scale = min(max(scale, 1.0), 2.0)
+
+        return UIGraphicsImageRenderer(size: targetPointSize, format: format).image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: targetPointSize))
+
+            let rawBounds = page.bounds(for: .mediaBox)
+            let rotationTransform = page.transform(for: .mediaBox)
+            let rotatedRect = rawBounds.applying(rotationTransform)
+            let drawW = abs(rotatedRect.width)
+            let drawH = abs(rotatedRect.height)
+            guard drawW > 0, drawH > 0 else { return }
+
+            let fit = min(targetPointSize.width / drawW, targetPointSize.height / drawH)
+            let scaledW = drawW * fit
+            let scaledH = drawH * fit
+            let offsetX = (targetPointSize.width - scaledW) * 0.5
+            let offsetY = (targetPointSize.height - scaledH) * 0.5
+
+            let cg = ctx.cgContext
+            cg.saveGState()
+            cg.translateBy(x: offsetX, y: offsetY + scaledH)
+            cg.scaleBy(x: fit, y: -fit)
+            cg.translateBy(x: -rotatedRect.minX, y: -rotatedRect.minY)
+            cg.concatenate(rotationTransform)
+            page.draw(with: .mediaBox, to: cg)
+            cg.restoreGState()
+        }
+    }
+
+    private static func imageMemoryCost(_ image: UIImage) -> Int {
+        if let cg = image.cgImage {
+            return max(1024, cg.bytesPerRow * cg.height)
+        }
+        let w = Int(image.size.width * image.scale)
+        let h = Int(image.size.height * image.scale)
+        return max(1024, w * h * 4)
     }
 }
