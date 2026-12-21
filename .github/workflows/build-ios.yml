@@ -44,6 +44,10 @@ on:
         description: "GitHub Release olustur"
         type: boolean
         default: false
+      build_simulator:
+        description: "Appetize.io / Sauce Labs icin Simulator (.app.zip) paketi uret"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -211,30 +215,39 @@ jobs:
           retention-days: 30
 
       - name: Build Simulator App (Appetize.io)
+        if: ${{ inputs.build_simulator == true }}
         shell: bash
         run: |
           set -euo pipefail
+          CONFIG="${{ inputs.configuration || 'Release' }}"
           JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
+          mkdir -p dist-sim
+
           xcodebuild \
             -project "${PROJECT_NAME}" \
             -scheme "${SCHEME}" \
-            -configuration Release \
+            -configuration "${CONFIG}" \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/sim \
+            -derivedDataPath build-sim \
             -parallelizeTargets \
             -jobs "${JOBS}" \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             COMPILER_INDEX_STORE_ENABLE=NO \
-            ENABLE_PREVIEWS=NO \
             build
-          mkdir -p "$GITHUB_WORKSPACE/dist-sim"
-          (cd build/sim/Build/Products/Release-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/dist-sim/tLectio-Simulator.app.zip" "${SCHEME}.app")
+
+          APP_PATH="build-sim/Build/Products/${CONFIG}-iphonesimulator/${SCHEME}.app"
+          test -d "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "dist-sim/tLectio-Simulator.app.zip"
+          echo "Simulator paketi hazir: dist-sim/tLectio-Simulator.app.zip"
 
       - name: Upload Simulator Build (Appetize.io)
+        if: ${{ inputs.build_simulator == true }}
         uses: actions/upload-artifact@v6
         with:
-          name: tLectio-Simulator-Appetize
+          name: tLectio-Simulator-App
           path: dist-sim/tLectio-Simulator.app.zip
           retention-days: 14
 
@@ -370,18 +383,18 @@ jobs:
           COV="Kapali (Hizli Mod)"
           if [ "$COV_FLAG" = "YES" ]; then
             COV=$(xcrun xccov view --report --only-targets --json TestResults.xcresult 2>/dev/null | python3 -c '
-            import json, sys
-            try:
-                targets = json.load(sys.stdin)
-                for t in targets:
-                    if t.get("name") == "PDFTakip.app":
-                        cov = t.get("lineCoverage", 0) * 100
-                        print(f"{cov:.1f}%")
-                        sys.exit(0)
-                print("N/A")
-            except Exception:
-                print("N/A")
-            ')
+          import json, sys
+          try:
+              targets = json.load(sys.stdin)
+              for t in targets:
+                  if t.get("name") == "PDFTakip.app":
+                      cov = t.get("lineCoverage", 0) * 100
+                      print(f"{cov:.1f}%")
+                      sys.exit(0)
+              print("N/A")
+          except Exception:
+              print("N/A")
+          ')
           fi
           echo "coverage=${COV}" >> "$GITHUB_OUTPUT"
 
