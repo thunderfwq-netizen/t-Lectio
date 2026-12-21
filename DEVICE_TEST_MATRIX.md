@@ -115,3 +115,12 @@ xcodebuild \
 | 17 | Çoklu Bulut STT & X-Goog-Api-Key | Google Cloud STT anahtarı yalnızca HTTP başlığında gider; tüm 7 bulut motoru fallback destekler | [ ] | [ ] |
 | 18 | Kısmi (Partial) Transkript Koruması | Geçici STT dalgalanmalarında erken sıçrama veya yanlış off-text tetiklenmez | [ ] | [ ] |
 | 19 | Uçtan Uca Gecikme Telemetrisi | Stealth HUD'da Eşleştirme (`Eşl`) ve UI (`UI`) ms değerleri ayrı ayrı gözlemlenir | [ ] | [ ] |
+
+## Doğrulanmış İlk Fiziksel Cihaz Kaydı (20 Aralık 2026)
+
+- **Cihaz:** iPhone 15 (`iPhone15,4`, iOS 27.0, 5 GB RAM, 60 Hz)
+- **500 Kelime Eşleştirme:** `500/500`, Ort `0,011 ms`, P95 `0,015 ms`
+- **22 Bozuk/Aksanlı/TR-EN:** `22/22` (Maksimum Tolerans)
+- **`isFinal` & 45 sn Sessizlik:** Geçti
+- **10 Sayfa PDFKit:** `1.440 kelime`, `64,7 ms`, `+1,2 MB`
+- **316 Sayfa / 99.471 Kelime Canlı Okuma (132 sn, Apple Cihaz İçi):** Pik `168,6 MB` → Duraklatma `125,4 MB` (`delta: 0 MB`), `60 FPS`, Isı `Normal`

@@ -16,40 +16,46 @@ struct PDFPageThumbnailSidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Üst bar: Hızlı sayfa/kelime arama + kapat
-            HStack(spacing: 6) {
-                Button {
-                    onOpenPageSearch()
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 28, height: 28)
-                        .background(Color.primary.opacity(0.08), in: Circle())
+            // Üst bar: Satır 1 (Arama + Kapat), Satır 2 (Tek satır sayfa sayacı)
+            VStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    Button {
+                        onOpenPageSearch()
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 30, height: 30)
+                            .background(Color.primary.opacity(0.08), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sayfa ve kelime ara")
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        onClose()
+                    } label: {
+                        Image(systemName: "sidebar.left")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 30, height: 30)
+                            .background(Color.accentColor.opacity(0.16), in: Circle())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sayfa şeridini kapat")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sayfa ve kelime ara")
 
-                Spacer(minLength: 2)
-
-                Text("\(currentPageIndex + 1)/\(max(1, pageCount))")
+                Text("\(currentPageIndex + 1) / \(max(1, pageCount))")
                     .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.secondary)
-
-                Spacer(minLength: 2)
-
-                Button {
-                    onClose()
-                } label: {
-                    Image(systemName: "sidebar.left")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 28, height: 28)
-                        .background(Color.accentColor.opacity(0.16), in: Circle())
-                        .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Sayfa şeridini kapat")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 3)
+                    .padding(.horizontal, 6)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 10)
             .padding(.top, 10)
             .padding(.bottom, 8)
 
@@ -73,7 +79,7 @@ struct PDFPageThumbnailSidebarView: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.top, 12)
-                    .padding(.bottom, 96)
+                    .padding(.bottom, 108)
                 }
                 .onAppear {
                     proxy.scrollTo(currentPageIndex, anchor: .center)
@@ -85,15 +91,16 @@ struct PDFPageThumbnailSidebarView: View {
                 }
             }
         }
-        .frame(width: 118)
+        .frame(width: 124)
         .frame(maxHeight: .infinity)
-        .background(.ultraThinMaterial)
+        .background(.ultraThinMaterial, ignoresSafeAreaEdges: [])
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(Color.primary.opacity(0.12))
                 .frame(width: 0.6)
         }
-        .shadow(color: .black.opacity(0.22), radius: 14, x: 4, y: 0)
+        .clipped()
+        .shadow(color: .black.opacity(0.18), radius: 12, x: 4, y: 0)
     }
 }
 
@@ -121,7 +128,7 @@ private struct PDFPageThumbnailCell: View {
                         .scaleEffect(0.7)
                 }
             }
-            .frame(width: 92, height: 128)
+            .frame(width: 96, height: 132)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -139,6 +146,8 @@ private struct PDFPageThumbnailCell: View {
             Text("\(pageIndex + 1)")
                 .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded).monospacedDigit())
                 .foregroundStyle(isSelected ? .white : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
                 .background(
@@ -173,7 +182,7 @@ private final class PDFPageThumbnailCache: @unchecked Sendable {
         }
         return await Task.detached(priority: .userInitiated) { [cache] () -> UIImage? in
             guard let page = pdfDocument.page(at: pageIndex) else { return nil }
-            let image = page.thumbnail(of: CGSize(width: 184, height: 256), for: .mediaBox)
+            let image = page.thumbnail(of: CGSize(width: 192, height: 264), for: .mediaBox)
             cache.setObject(image, forKey: key)
             return image
         }.value
