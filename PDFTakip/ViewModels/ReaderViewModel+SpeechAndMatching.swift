@@ -164,13 +164,14 @@ extension ReaderViewModel {
         } else if wasOffText && !isNameAlertActive {
             showTransientTrackingBanner("Metne dönüldü — takip devam ediyor")
         }
-        checkTriggerKeywords(in: transcript, didMatchPDF: true)
 
         let previousPageIndex = extractedDoc?.tokens[safe: currentWordIndex]?.pageIndex
         currentWordIndex = update.newWordIndex
         if isAppInForeground {
             uiSyncedWordIndex = currentWordIndex
         }
+        checkTriggerKeywords(in: transcript, didMatchPDF: true)
+
         if pipManager.isPiPActive {
             refreshPiPCard()
         }

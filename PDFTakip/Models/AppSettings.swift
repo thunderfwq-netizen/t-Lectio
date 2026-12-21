@@ -221,6 +221,16 @@ enum AutoScrollSmoothness: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// Sıra ve tetik uyarısı yapay zekâ sağlayıcı önceliği (yalnızca sıra uyarısı sistemi için).
+enum TurnAIProviderPreference: String, CaseIterable, Identifiable, Codable, Sendable {
+    case auto = "Otomatik (Önerilen)"
+    case groq = "Groq"
+    case cloudflare = "Cloudflare"
+    case gemini = "Gemini"
+
+    var id: String { rawValue }
+}
+
 /// Her tolerans modülünün tek tek açılıp kapatılabildiği ve ince ayarlanabildiği özelleştirilebilir motor yapılandırması.
 struct SpeechToleranceTuning: Codable, Equatable {
     var letterConfusionEnabled: Bool = true
@@ -316,6 +326,7 @@ struct AppSettings: Codable, Equatable {
     var pipLayoutMode: PiPLayoutMode = .teleprompter
     var triggerKeywordsRaw: String = ""
     var geminiTriggerAssistEnabled: Bool = true
+    var turnAIProvider: TurnAIProviderPreference = .auto
 
     /// Virgül veya satır sonuyla ayrılmış isim / tetik kelimeleri tekilleştirilmiş ve normalize edilmiş liste olarak döndürür.
     var parsedTriggerKeywords: [String] {
@@ -395,6 +406,7 @@ struct AppSettings: Codable, Equatable {
         pipLayoutMode = (try? c.decodeIfPresent(PiPLayoutMode.self, forKey: .pipLayoutMode)) ?? .teleprompter
         triggerKeywordsRaw = (try? c.decodeIfPresent(String.self, forKey: .triggerKeywordsRaw)) ?? ""
         geminiTriggerAssistEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .geminiTriggerAssistEnabled)) ?? true
+        turnAIProvider = (try? c.decodeIfPresent(TurnAIProviderPreference.self, forKey: .turnAIProvider)) ?? .auto
         autoFetchAIMeaning = (try? c.decodeIfPresent(Bool.self, forKey: .autoFetchAIMeaning)) ?? true
         speechLanguage = (try? c.decodeIfPresent(SpeechLanguage.self, forKey: .speechLanguage)) ?? .turkish
         sttEngine = (try? c.decodeIfPresent(STTEngineMode.self, forKey: .sttEngine)) ?? .appleAnalyzer

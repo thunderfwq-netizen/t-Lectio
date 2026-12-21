@@ -191,6 +191,7 @@ struct StealthDiagnosticsHUD: View {
                 metricRow("MOTOR", "\(shortEngineTag) · \(viewModel.settings.speechTolerance.displayName) · \(viewModel.isListening ? "Canlı" : "Beklemede")")
                 metricRow("HIZ", String(format: "Eşl %.2f · UI %.2f ms · %%%.0f", viewModel.matcher.averageMatchLatencyMs, viewModel.averagePipelineLatencyMs, viewModel.matcher.rollingMatchConfidence * 100.0))
                 metricRow("KORUMA", "Kısmi \(viewModel.matcher.partialJumpGuardsCount) · Red \(viewModel.matcher.rejectedFalseMatchesCount) · Önb \(viewModel.matcher.cacheHitCount)")
+                metricRow("AI", viewModel.lastTurnAIDiagnostic)
                 if let doc = viewModel.extractedDoc {
                     metricRow("PDF", "\(doc.pageCount) syf · \(doc.tokens.count) kel · \(doc.sentences.count) cümle · #\(viewModel.currentWordIndex)")
                 }

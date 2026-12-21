@@ -3,16 +3,26 @@ import Combine
 import UIKit
 import UniformTypeIdentifiers
 
-/// Büyük PDF’lerde, termal yükselmede, Düşük Güç Modu’nda veya Saydamlığı Azalt açıkken
-/// canlı GPU blur (`.ultraThinMaterial`) yerine tema uyumlu düz kapsül arka planına geçiş kararını üretir.
+/// +400 sayfa veya 89.000+ kelimelik yoğun PDF’lerde, termal yükselmede, Düşük Güç Modu’nda
+/// veya Saydamlığı Azalt açıkken canlı GPU blur (`.ultraThinMaterial`) yerine tema uyumlu
+/// düz kapsül arka planına geçiş kararını üretir.
 enum AdaptiveChromePolicy {
+    /// 406 sayfalık gerçek roman PDF’i taraması (90.642 kelime, 223,26 kelime/sayfa → 400 sayfa ≈ 89.302 kelime)
+    /// referans alınarak belirlenen düz arka plan geçiş eşikleri.
+    static let flatChromePageThreshold: Int = 400
+    static let flatChromeTokenThreshold: Int = 89_000
+
+    nonisolated static func isHeavyPDFForFlatChrome(pageCount: Int, tokenCount: Int) -> Bool {
+        pageCount >= flatChromePageThreshold || tokenCount >= flatChromeTokenThreshold
+    }
+
     nonisolated static func shouldUseFlatChrome(
         thermalState: ProcessInfo.ThermalState,
         isLowPowerMode: Bool,
         reduceTransparency: Bool,
-        isLargeDocument: Bool
+        isHeavyPDF: Bool
     ) -> Bool {
-        thermalState != .nominal || isLowPowerMode || reduceTransparency || isLargeDocument
+        thermalState != .nominal || isLowPowerMode || reduceTransparency || isHeavyPDF
     }
 
     static func flatChromeFill(for theme: ReaderTheme) -> Color {
@@ -51,11 +61,17 @@ struct ContentView: View {
     @State private var isLowPowerMode: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     private var useFlatChrome: Bool {
-        AdaptiveChromePolicy.shouldUseFlatChrome(
+        let isHeavyPDF = viewModel.extractedDoc.map {
+            AdaptiveChromePolicy.isHeavyPDFForFlatChrome(
+                pageCount: $0.pageCount,
+                tokenCount: $0.tokens.count
+            )
+        } ?? false
+        return AdaptiveChromePolicy.shouldUseFlatChrome(
             thermalState: currentThermalState,
             isLowPowerMode: isLowPowerMode,
             reduceTransparency: reduceTransparency,
-            isLargeDocument: viewModel.extractedDoc?.isLargeDocument == true
+            isHeavyPDF: isHeavyPDF
         )
     }
 

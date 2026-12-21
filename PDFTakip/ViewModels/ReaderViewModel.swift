@@ -73,6 +73,9 @@ final class ReaderViewModel {
     var selectedTokenForVocab: WordToken?
     var hasDeepgramKey: Bool = false
     var hasGeminiKey: Bool = false
+    var hasGroqKey: Bool = false
+    var hasCloudflareKey: Bool = false
+    var lastTurnAIDiagnostic: String = "Hazır"
     var savedCloudEngineKeys: Set<STTEngineMode> = []
     var cloudUsageTick: Int = 0
     var azureRegion: String = KeychainHelper.loadAzureRegion()
@@ -90,6 +93,10 @@ final class ReaderViewModel {
     var isAmphitheaterModeEnabled: Bool = false
     var lastPipelineLatencyMs: Double = 0.0
     var averagePipelineLatencyMs: Double = 0.0
+
+    var hasAnyTurnAIKey: Bool {
+        hasGroqKey || hasCloudflareKey || hasGeminiKey
+    }
 
     private static let amphitheaterModeEnabledKey = "tlectio.amphitheaterMode.enabled"
     private static let amphitheaterSnapshotKey = "tlectio.amphitheaterMode.previousSettings"
@@ -131,12 +138,15 @@ final class ReaderViewModel {
     @ObservationIgnored var lastAudioLevelUIUpdateTime: TimeInterval = 0
     @ObservationIgnored var lastGeminiTriggerCheckDate: Date = .distantPast
     @ObservationIgnored var lastGeminiCheckedTranscriptTail: String = ""
+    @ObservationIgnored var inFlightTurnAITask: Task<Void, Never>?
+    @ObservationIgnored var turnCheckEpoch: UInt64 = 0
     @ObservationIgnored var nameAlertDismissWorkItem: DispatchWorkItem?
     @ObservationIgnored var transientBannerResetWorkItem: DispatchWorkItem?
     @ObservationIgnored var vibrationBurstWorkItems: [DispatchWorkItem] = []
     @ObservationIgnored var recentTriggerWords: [String] = []
     @ObservationIgnored var recentTriggerBufferUpdatedAt: Date = .distantPast
     let classroomAIService = AIWordMeaningService()
+    let turnAIClient = CloudAIClient()
 
     init() {
         self.vocabularyStore = VocabularyStore(persistence: persistence)
@@ -150,6 +160,8 @@ final class ReaderViewModel {
         })
         self.hasDeepgramKey = self.savedCloudEngineKeys.contains(.deepgramCloud)
         self.hasGeminiKey = (KeychainHelper.loadGeminiAPIKey() != nil)
+        self.hasGroqKey = (KeychainHelper.loadGroqAPIKey() != nil)
+        self.hasCloudflareKey = (KeychainHelper.loadCloudflareAPIToken() != nil && KeychainHelper.loadCloudflareAccountID() != nil)
         syncIdleTimer()
 
         configureSpeechPipeline()
@@ -359,7 +371,7 @@ final class ReaderViewModel {
             } else {
                 updated.preferOnDeviceRecognition = true
             }
-            if hasGeminiKey {
+            if hasAnyTurnAIKey {
                 updated.geminiTriggerAssistEnabled = true
             }
             updateSettings(updated)

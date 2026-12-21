@@ -5,6 +5,9 @@ enum KeychainHelper {
     private static let service = "com.tlectio.app.secrets"
     private static let deepgramAccount = "deepgram_api_key"
     private static let geminiAccount = "gemini_api_key"
+    private static let groqAccount = "groq_api_key"
+    private static let cloudflareTokenAccount = "cloudflare_api_token"
+    private static let cloudflareAccountIDAccount = "cloudflare_account_id"
     private static let azureRegionDefaultsKey = "tlectio.azureSpeech.region"
 
     /// Önce mevcut kaydı SecItemUpdate ile günceller; yoksa SecItemAdd ile ekler.
@@ -140,5 +143,49 @@ enum KeychainHelper {
     @discardableResult
     static func deleteGeminiAPIKey() -> Bool {
         deleteSecret(account: geminiAccount)
+    }
+
+    // MARK: - Groq Sıra Uyarısı API Anahtarı
+    @discardableResult
+    static func saveGroqAPIKey(_ key: String) -> Bool {
+        saveSecret(key, account: groqAccount)
+    }
+
+    static func loadGroqAPIKey() -> String? {
+        loadSecret(account: groqAccount)
+    }
+
+    @discardableResult
+    static func deleteGroqAPIKey() -> Bool {
+        deleteSecret(account: groqAccount)
+    }
+
+    // MARK: - Cloudflare Workers AI Sıra Uyarısı Kimlik Bilgileri
+    @discardableResult
+    static func saveCloudflareAPIToken(_ token: String) -> Bool {
+        saveSecret(token, account: cloudflareTokenAccount)
+    }
+
+    static func loadCloudflareAPIToken() -> String? {
+        loadSecret(account: cloudflareTokenAccount)
+    }
+
+    @discardableResult
+    static func deleteCloudflareAPIToken() -> Bool {
+        deleteSecret(account: cloudflareTokenAccount)
+    }
+
+    @discardableResult
+    static func saveCloudflareAccountID(_ accountID: String) -> Bool {
+        saveSecret(accountID, account: cloudflareAccountIDAccount)
+    }
+
+    static func loadCloudflareAccountID() -> String? {
+        loadSecret(account: cloudflareAccountIDAccount)
+    }
+
+    @discardableResult
+    static func deleteCloudflareAccountID() -> Bool {
+        deleteSecret(account: cloudflareAccountIDAccount)
     }
 }

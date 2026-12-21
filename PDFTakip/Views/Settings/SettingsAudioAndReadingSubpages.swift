@@ -13,7 +13,7 @@ struct AudioAndAccessibilitySettingsSubpage: View {
         Binding(
             get: { viewModel.isAmphitheaterModeEnabled },
             set: { enabled in
-                if enabled && (viewModel.hasDeepgramKey || viewModel.hasGeminiKey) {
+                if enabled && (viewModel.hasDeepgramKey || viewModel.hasAnyTurnAIKey) {
                     showAmphitheaterCloudAlert = true
                 } else {
                     viewModel.setAmphitheaterMode(enabled)
@@ -236,7 +236,7 @@ struct AudioAndAccessibilitySettingsSubpage: View {
             }
             Button("Vazgeç", role: .cancel) {}
         } message: {
-            Text("Büyük Amfi Modu açıldığında kayıtlı API anahtarınız bulunduğu için canlı ses/metin akışı bulut sağlayıcınıza (Deepgram / Gemini) yönlendirilecektir. Onaylıyor musunuz?")
+            Text("Büyük Amfi Modu açıldığında kayıtlı API anahtarınız bulunduğu için canlı ses/metin akışı bulut sağlayıcınıza (Deepgram / Yapay Zekâ) yönlendirilecektir. Onaylıyor musunuz?")
         }
         .navigationBarTitleDisplayMode(.inline)
         .animation(.easeInOut(duration: 0.22), value: draftSettings.sttEngine)
@@ -384,12 +384,12 @@ struct TurnAlertSettingsSubpage: View {
 
                 if !draftSettings.parsedTriggerKeywords.isEmpty {
                     Toggle(isOn: $draftSettings.geminiTriggerAssistEnabled) {
-                        SettingsRowLabel("Gemini Akıllı Algılama", systemImage: "sparkles", color: .blue)
+                        SettingsRowLabel("Yapay Zekâ Akıllı Algılama", systemImage: "sparkles", color: .blue)
                     }
-                    .disabled(!viewModel.hasGeminiKey)
+                    .disabled(!viewModel.hasAnyTurnAIKey)
 
-                    if !viewModel.hasGeminiKey {
-                        Text("Gemini Akıllı Algılama için Bağlantılar, Anahtarlar ve Demo bölümünden Gemini anahtarı ekleyin.")
+                    if !viewModel.hasAnyTurnAIKey {
+                        Text("Akıllı algılama için Servisler ve API bölümünden Groq, Cloudflare veya Gemini anahtarı ekleyin.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

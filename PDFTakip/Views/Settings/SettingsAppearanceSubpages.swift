@@ -8,16 +8,13 @@ struct AppearanceAndThemeSettingsSubpage: View {
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         SettingsRowLabel("Okuma Teması", systemImage: "doc.richtext.fill", color: .purple)
                         Spacer()
                         Text(draftSettings.theme.rawValue)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     HStack(spacing: 8) {
@@ -27,7 +24,7 @@ struct AppearanceAndThemeSettingsSubpage: View {
                                 highlightColor: draftSettings.highlightColor.swiftUIColor,
                                 isSelected: draftSettings.theme == theme
                             ) {
-                                withAnimation(.spring(response: 0.26, dampingFraction: 0.8)) {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
                                     draftSettings.theme = theme
                                 }
                                 if draftSettings.hapticsEnabled {
@@ -39,16 +36,13 @@ struct AppearanceAndThemeSettingsSubpage: View {
                 }
                 .padding(.vertical, 2)
 
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         SettingsRowLabel("Kütüphane Teması", systemImage: "books.vertical.fill", color: .brown)
                         Spacer()
                         Text(draftSettings.libraryTheme.rawValue)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     HStack(spacing: 8) {
@@ -57,7 +51,7 @@ struct AppearanceAndThemeSettingsSubpage: View {
                                 mode: mode,
                                 isSelected: draftSettings.libraryTheme == mode
                             ) {
-                                withAnimation(.spring(response: 0.26, dampingFraction: 0.8)) {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) {
                                     draftSettings.libraryTheme = mode
                                 }
                                 if draftSettings.hapticsEnabled {
@@ -71,7 +65,7 @@ struct AppearanceAndThemeSettingsSubpage: View {
             } header: {
                 Text("Tema Stüdyosu")
             } footer: {
-                Text("Okuma ekranı ile kütüphane görünümünü birbirinden bağımsız olarak Açık, Sepya veya Koyu seçebilirsin.")
+                Text("Okuma ve kütüphane temasını bağımsız seçebilirsin.")
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -276,7 +270,7 @@ struct PiPAppearanceSettingsSubpage: View {
     }
 }
 
-// MARK: - Stüdyo Kalitesinde Görsel Tema Önizleme Kartları
+// MARK: - Minimal Tema Önizleme Kartları
 struct ReaderThemePreviewCard: View {
     let theme: ReaderTheme
     let highlightColor: Color
@@ -307,101 +301,76 @@ struct ReaderThemePreviewCard: View {
         }
     }
 
-    private var subtitleTag: String {
-        switch theme {
-        case .light: return "Gündüz"
-        case .sepia: return "Kağıt"
-        case .dark: return "Gece"
-        }
-    }
-
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                // Mini okuyucu ekranı önizlemesi
+            VStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Üst mini araç çubuğu
-                    HStack(spacing: 3) {
-                        Circle().fill(inkColor.opacity(0.28)).frame(width: 3.5, height: 3.5)
+                    HStack {
                         Spacer()
-                        Capsule().fill(inkColor.opacity(0.22)).frame(width: 24, height: 4)
+                        Capsule().fill(inkColor.opacity(0.20)).frame(width: 22, height: 3)
                         Spacer()
-                        Circle().fill(inkColor.opacity(0.28)).frame(width: 3.5, height: 3.5)
                     }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 4)
                     .background(headerBarColor)
 
-                    // Mini metin bloğu + canlı vurgulu kelime
                     VStack(alignment: .leading, spacing: 5) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(inkColor.opacity(0.72))
-                            .frame(width: 38, height: 4.5)
-
                         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                            .fill(inkColor.opacity(0.26))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 2.4)
+                            .fill(inkColor.opacity(0.65))
+                            .frame(width: 34, height: 3.5)
 
                         HStack(spacing: 3) {
                             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                                .fill(inkColor.opacity(0.26))
-                                .frame(width: 14, height: 3.2)
+                                .fill(inkColor.opacity(0.24))
+                                .frame(width: 12, height: 2.8)
 
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                                 .fill(highlightColor.opacity(0.85))
-                                .frame(width: 28, height: 6.5)
+                                .frame(width: 26, height: 5.5)
 
                             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                                .fill(inkColor.opacity(0.26))
+                                .fill(inkColor.opacity(0.24))
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 2.4)
                         }
 
                         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                            .fill(inkColor.opacity(0.22))
-                            .frame(width: 52, height: 3.2)
+                            .fill(inkColor.opacity(0.20))
+                            .frame(width: 44, height: 2.6)
 
-                        Spacer(minLength: 4)
+                        Spacer(minLength: 3)
 
-                        // Mini alt ilerleme çubuğu
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
                                 Capsule().fill(inkColor.opacity(0.14))
                                 Capsule().fill(highlightColor).frame(width: geo.size.width * 0.55)
                             }
                         }
-                        .frame(height: 3)
+                        .frame(height: 2.5)
                     }
-                    .padding(8)
+                    .padding(7)
                 }
-                .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 68, alignment: .topLeading)
                 .background(canvasColor)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .strokeBorder(
-                            isSelected ? Color.accentColor : Color.primary.opacity(0.13),
-                            lineWidth: isSelected ? 2.2 : 0.8
+                            isSelected ? Color.accentColor : Color.primary.opacity(0.12),
+                            lineWidth: isSelected ? 1.8 : 0.75
                         )
                 )
-                .shadow(color: Color.black.opacity(isSelected ? 0.14 : 0.05), radius: isSelected ? 7 : 3, y: 2)
-                .scaleEffect(isSelected ? 1.02 : 1.0)
+                .shadow(color: Color.black.opacity(isSelected ? 0.10 : 0.04), radius: isSelected ? 4 : 2, y: 1.5)
+                .scaleEffect(isSelected ? 1.01 : 1.0)
 
-                VStack(spacing: 1) {
-                    HStack(spacing: 4) {
-                        if isSelected {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(Color.accentColor)
-                        }
-                        Text(theme.rawValue)
-                            .font(.caption.weight(isSelected ? .bold : .semibold))
-                            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                HStack(spacing: 3) {
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.accentColor)
                     }
-                    Text(subtitleTag)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    Text(theme.rawValue)
+                        .font(.caption.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -440,68 +409,52 @@ struct LibraryThemePreviewCard: View {
         }
     }
 
-    private var subtitleTag: String {
-        switch mode {
-        case .light: return "Ferah"
-        case .sepia: return "Sıcak"
-        case .dark: return "Koyu"
-        }
-    }
-
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 8) {
-                // Mini kütüphane rafı önizlemesi
-                VStack(alignment: .leading, spacing: 6) {
-                    // Mini arama çubuğu
+            VStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 4) {
-                        Circle().fill(inkColor.opacity(0.25)).frame(width: 4, height: 4)
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(inkColor.opacity(0.18))
-                            .frame(width: 30, height: 3)
+                        Circle().fill(inkColor.opacity(0.22)).frame(width: 3.5, height: 3.5)
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(inkColor.opacity(0.16))
+                            .frame(width: 26, height: 2.5)
                         Spacer()
                     }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
                     .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
                             .fill(cardColor)
                     )
 
-                    // 2'li kitap kartları + ilerleme çizgileri
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         miniBookTile(accent: .blue, progress: 0.72)
                         miniBookTile(accent: .orange, progress: 0.38)
                     }
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
+                .padding(7)
+                .frame(maxWidth: .infinity, minHeight: 68, alignment: .topLeading)
                 .background(surfaceColor)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .strokeBorder(
-                            isSelected ? Color.accentColor : Color.primary.opacity(0.13),
-                            lineWidth: isSelected ? 2.2 : 0.8
+                            isSelected ? Color.accentColor : Color.primary.opacity(0.12),
+                            lineWidth: isSelected ? 1.8 : 0.75
                         )
                 )
-                .shadow(color: Color.black.opacity(isSelected ? 0.14 : 0.05), radius: isSelected ? 7 : 3, y: 2)
-                .scaleEffect(isSelected ? 1.02 : 1.0)
+                .shadow(color: Color.black.opacity(isSelected ? 0.10 : 0.04), radius: isSelected ? 4 : 2, y: 1.5)
+                .scaleEffect(isSelected ? 1.01 : 1.0)
 
-                VStack(spacing: 1) {
-                    HStack(spacing: 4) {
-                        if isSelected {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(Color.accentColor)
-                        }
-                        Text(mode.rawValue)
-                            .font(.caption.weight(isSelected ? .bold : .semibold))
-                            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                HStack(spacing: 3) {
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.accentColor)
                     }
-                    Text(subtitleTag)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    Text(mode.rawValue)
+                        .font(.caption.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -511,18 +464,15 @@ struct LibraryThemePreviewCard: View {
     }
 
     private func miniBookTile(accent: Color, progress: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 3.5) {
+        VStack(alignment: .leading, spacing: 3) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(accent.opacity(0.78))
                 .frame(maxWidth: .infinity)
-                .frame(height: 8)
+                .frame(height: 6.5)
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(inkColor.opacity(0.32))
+                .fill(inkColor.opacity(0.28))
                 .frame(maxWidth: .infinity)
-                .frame(height: 2.5)
-            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(inkColor.opacity(0.20))
-                .frame(width: 18, height: 2.5)
+                .frame(height: 2.2)
             Spacer(minLength: 2)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -530,16 +480,16 @@ struct LibraryThemePreviewCard: View {
                     Capsule().fill(accent).frame(width: geo.size.width * progress)
                 }
             }
-            .frame(height: 2.5)
+            .frame(height: 2.2)
         }
-        .padding(5)
-        .frame(maxWidth: .infinity, minHeight: 46, alignment: .topLeading)
+        .padding(4.5)
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
         .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(cardColor)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(inkColor.opacity(0.10), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(inkColor.opacity(0.09), lineWidth: 0.5)
                 )
         )
     }

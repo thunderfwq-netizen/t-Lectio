@@ -16,7 +16,7 @@ struct SettingsSheet: View {
     private var amphitheaterCloudDisclosureMessage: String {
         var targets: [String] = []
         if viewModel.hasDeepgramKey { targets.append("Deepgram bulut ses motoruna") }
-        if viewModel.hasGeminiKey { targets.append("Gemini sıra uyarısı analizine") }
+        if viewModel.hasAnyTurnAIKey { targets.append("yapay zekâ sıra uyarısı analizine") }
         let targetText = targets.joined(separator: " ve ")
         return "Büyük Amfi Modu açıldığında kayıtlı API anahtarınız bulunduğu için canlı ses/metin akışı \(targetText) yönlendirilecektir. Onaylıyor musunuz?"
     }
@@ -43,7 +43,7 @@ struct SettingsSheet: View {
                 Toggle(isOn: Binding(
                     get: { viewModel.isAmphitheaterModeEnabled },
                     set: { enabled in
-                        if enabled && (viewModel.hasDeepgramKey || viewModel.hasGeminiKey) {
+                        if enabled && (viewModel.hasDeepgramKey || viewModel.hasAnyTurnAIKey) {
                             showAmphitheaterCloudAlert = true
                         } else {
                             viewModel.setAmphitheaterMode(enabled)
@@ -125,7 +125,7 @@ struct SettingsSheet: View {
                         .environment(viewModel)
                 } label: {
                     SettingsNavRow(
-                        title: "Bağlantılar, Anahtarlar ve Demo",
+                        title: "Servisler ve API",
                         subtitle: apiSummarySubtitle,
                         systemImage: "key.fill",
                         color: .indigo
@@ -155,7 +155,7 @@ struct SettingsSheet: View {
                     )
                 }
             } header: {
-                Text("Bağlantılar, Veri ve Yardım")
+                Text("Sistem ve Veri")
             } footer: {
                 HStack {
                     Spacer()
@@ -248,8 +248,14 @@ struct SettingsSheet: View {
                 active.append("\(draftSettings.sttEngine.shortDisplayName) anahtarı eksik")
             }
         }
-        if viewModel.hasGeminiKey { active.append("Gemini kayıtlı") }
-        return active.isEmpty ? "Anahtar ekle veya demoyu dene" : active.joined(separator: " • ")
+        var aiNames: [String] = []
+        if viewModel.hasGroqKey { aiNames.append("Groq") }
+        if viewModel.hasCloudflareKey { aiNames.append("Cloudflare") }
+        if viewModel.hasGeminiKey { aiNames.append("Gemini") }
+        if !aiNames.isEmpty {
+            active.append(aiNames.joined(separator: "/") + " kayıtlı")
+        }
+        return active.isEmpty ? "Ses motoru, AI ve simülasyon" : active.joined(separator: " • ")
     }
 }
 

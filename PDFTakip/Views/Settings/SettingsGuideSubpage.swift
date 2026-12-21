@@ -68,12 +68,12 @@ struct SettingsGuideSubpage: View {
             ]
         ),
         GuideGroup(
-            title: "Bağlantılar, Anahtarlar ve Demo",
+            title: "Servisler ve API",
             icon: "key.fill",
             color: .indigo,
             items: [
                 GuideItem(name: "Servis Anahtarları ve Kelime Anlamı", summary: "Deepgram ve Gemini anahtarlarını güvenle saklamanı, kelimelerin bağlamsal anlamını otomatik almanı sağlar."),
-                GuideItem(name: "Demo Modu", summary: "Mikrofon kullanmadan okuma akışını ve kelime atlama davranışını denemeni sağlar.")
+                GuideItem(name: "Simülasyon", summary: "Mikrofon kullanmadan okuma akışını ve kelime atlama davranışını denemeni sağlar.")
             ]
         )
     ]

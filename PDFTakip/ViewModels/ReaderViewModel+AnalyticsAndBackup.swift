@@ -167,22 +167,85 @@ extension ReaderViewModel {
         deleteAPIKey(for: .deepgramCloud)
     }
 
+    private func invalidateTurnAIKeyCache() {
+        let client = turnAIClient
+        Task {
+            await client.invalidateKeyCache()
+        }
+    }
+
     @discardableResult
     func saveGeminiKey(_ key: String) -> Bool {
         let ok = KeychainHelper.saveGeminiAPIKey(key)
         hasGeminiKey = (KeychainHelper.loadGeminiAPIKey() != nil)
+        invalidateTurnAIKeyCache()
         return ok
     }
 
     func deleteGeminiKey() {
         KeychainHelper.deleteGeminiAPIKey()
         hasGeminiKey = false
-        if settings.geminiTriggerAssistEnabled || settings.autoFetchAIMeaning {
+        invalidateTurnAIKeyCache()
+        let shouldDisableTurnAssist = settings.geminiTriggerAssistEnabled && !hasAnyTurnAIKey
+        if shouldDisableTurnAssist || settings.autoFetchAIMeaning {
             var updated = settings
-            updated.geminiTriggerAssistEnabled = false
+            if shouldDisableTurnAssist {
+                updated.geminiTriggerAssistEnabled = false
+            }
             updated.autoFetchAIMeaning = false
             updateSettings(updated)
         }
+    }
+
+    @discardableResult
+    func saveGroqKey(_ key: String) -> Bool {
+        let ok = KeychainHelper.saveGroqAPIKey(key)
+        hasGroqKey = (KeychainHelper.loadGroqAPIKey() != nil)
+        invalidateTurnAIKeyCache()
+        return ok
+    }
+
+    func deleteGroqKey() {
+        KeychainHelper.deleteGroqAPIKey()
+        hasGroqKey = false
+        invalidateTurnAIKeyCache()
+        if settings.geminiTriggerAssistEnabled && !hasAnyTurnAIKey {
+            var updated = settings
+            updated.geminiTriggerAssistEnabled = false
+            updateSettings(updated)
+        }
+    }
+
+    @discardableResult
+    func saveCloudflareCredentials(token: String, accountID: String) -> Bool {
+        let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanAccount = accountID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowedID = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        guard !cleanToken.isEmpty,
+              !cleanAccount.isEmpty,
+              cleanAccount.count <= 64,
+              cleanAccount.unicodeScalars.allSatisfy({ allowedID.contains($0) }) else { return false }
+        let okToken = KeychainHelper.saveCloudflareAPIToken(cleanToken)
+        let okAccount = KeychainHelper.saveCloudflareAccountID(cleanAccount)
+        hasCloudflareKey = (KeychainHelper.loadCloudflareAPIToken() != nil && KeychainHelper.loadCloudflareAccountID() != nil)
+        invalidateTurnAIKeyCache()
+        return okToken && okAccount
+    }
+
+    func deleteCloudflareCredentials() {
+        KeychainHelper.deleteCloudflareAPIToken()
+        KeychainHelper.deleteCloudflareAccountID()
+        hasCloudflareKey = false
+        invalidateTurnAIKeyCache()
+        if settings.geminiTriggerAssistEnabled && !hasAnyTurnAIKey {
+            var updated = settings
+            updated.geminiTriggerAssistEnabled = false
+            updateSettings(updated)
+        }
+    }
+
+    func loadSavedCloudflareAccountID() -> String {
+        KeychainHelper.loadCloudflareAccountID() ?? ""
     }
 
     // MARK: - Kelime Defteri & Yapay Zeka (VocabularyStore'a devredildi)
