@@ -26,10 +26,47 @@ extension ReaderViewModel {
         "a", "e", "i", "u", "m", "n"
     ]
 
+    /// 3 harfli isimlerde ipucu kelimesi olmadan da sıfır yanlış-alarm güvenliğiyle kabul edilen kesin hitap ekleri.
+    private static let unambiguousShortVocativeSuffixes: Set<String> = [
+        "cim", "cum", "cigim", "cugum"
+    ]
+
     /// Ünsüz yumuşaması yalnızca ünlü ile başlayan eklerde gerçekleşir (örn. "burağa", "tarığın", "merice").
     private static let turkishVowelSuffixes: Set<String> = [
         "a", "e", "i", "u", "im", "in", "um", "un"
     ]
+
+    /// Deepgram Nova-3 özel isim keyterm önerisi için Türkçe uyumlu büyük baş harf (örn. "ilker" -> "İlker").
+    static func turkishTitleCase(_ word: String, locale: Locale = Locale(identifier: "tr_TR")) -> String {
+        guard let first = word.first else { return word }
+        let head = String(first).uppercased(with: locale)
+        let tail = String(word.dropFirst()).lowercased(with: locale)
+        return head + tail
+    }
+
+    /// Optimal String Alignment (Damerau-Levenshtein) benzerliği: bitişik harf yer değişimini (örn. "ahmet" <-> "amhet") 1 hata sayar.
+    static func damerauSimilarity(_ a: String, _ b: String) -> Double {
+        if a == b { return 1.0 }
+        let aChars = Array(a)
+        let bChars = Array(b)
+        let m = aChars.count
+        let n = bChars.count
+        guard m > 0, n > 0 else { return 0.0 }
+        var dp = Array(repeating: Array(repeating: 0, count: n + 1), count: m + 1)
+        for i in 0...m { dp[i][0] = i }
+        for j in 0...n { dp[0][j] = j }
+        for i in 1...m {
+            for j in 1...n {
+                let cost = (aChars[i - 1] == bChars[j - 1]) ? 0 : 1
+                var best = min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)
+                if i > 1, j > 1, aChars[i - 1] == bChars[j - 2], aChars[i - 2] == bChars[j - 1] {
+                    best = min(best, dp[i - 2][j - 2] + 1)
+                }
+                dp[i][j] = best
+            }
+        }
+        return max(0.0, 1.0 - (Double(dp[m][n]) / Double(max(m, n))))
+    }
 
     private static func foldTurkishDiacritics(_ text: String) -> String {
         var result = String()
@@ -74,11 +111,19 @@ extension ReaderViewModel {
         if spoken == kw { return true }
 
         // Türkçe hitap/çekim ekleri (örn. "ahmet" <-> "ahmetcim", "ömer" <-> "omere", "efe" <-> "efeye")
-        // 3 harfli isimlerde ("can" <-> "canım") yalnızca sınıf çağrı ipucu varsa ek eşleşmesine izin ver.
-        if (kw.count >= 4 || (kw.count == 3 && allowShortVocativeSuffix)) && spoken.hasPrefix(kw) {
+        // 3 harfli isimlerde kesin hitap ekleri ("-cim/-cım/-cum/-cüm") her zaman; kısa ekler yalnızca çağrı ipucuyla geçer.
+        if spoken.hasPrefix(kw) {
             let suffix = String(spoken.dropFirst(kw.count))
-            if turkishVocativeSuffixes.contains(suffix) {
+            if kw.count >= 4 && turkishVocativeSuffixes.contains(suffix) {
                 return true
+            }
+            if kw.count == 3 {
+                if unambiguousShortVocativeSuffixes.contains(suffix) {
+                    return true
+                }
+                if allowShortVocativeSuffix && turkishVocativeSuffixes.contains(suffix) {
+                    return true
+                }
             }
         }
 
@@ -104,10 +149,17 @@ extension ReaderViewModel {
             }
         }
 
-        // Yakın STT harf hatası, amfi yankısı veya peltek telaffuz toleransı
+        // Yakın STT harf hatası, harf yer değişimi (Damerau), amfi yankısı veya peltek telaffuz toleransı
         if kw.count >= 5 {
-            if TextNormalizer.similarity(spoken, kw) >= 0.78 {
+            if TextNormalizer.similarity(spoken, kw) >= 0.78 || damerauSimilarity(spoken, kw) >= 0.78 {
                 return true
+            }
+            // Ek almış 5+ harfli isimde kök bazlı Damerau kontrolü (örn. "amete" -> "amet" <-> "ahmet" = 0.80)
+            for suf in turkishVowelSuffixes where spoken.hasSuffix(suf) {
+                let stripped = String(spoken.dropLast(suf.count))
+                if stripped.count >= 4 && damerauSimilarity(stripped, kw) >= 0.78 {
+                    return true
+                }
             }
             if SpeechArticulationEngine.similarity(spoken: rawSpoken, target: rawKeyword, profile: .articulatory) >= 0.80 {
                 return true
@@ -256,6 +308,46 @@ extension ReaderViewModel {
         return tokens.suffix(16).contains { tok in
             cues.contains(tok) || cues.contains(foldTurkishDiacritics(tok))
         }
+    }
+
+    /// Yalnızca PDF-dışı konuşmada AI onayına gönderilecek yüksek kaliteli yakın-ıska adayını tespit eder.
+    /// Yerel 0 ms uyarı tetiklemez; yalnızca 3 harfte fonetik iskelet eşleşmesi veya 5+ harfte >=0.65 / baş-harf düşmesi varsa true döner.
+    static func hasOffTextNearMissCandidate(
+        in transcript: String,
+        keywords: [String],
+        localeIdentifier: String
+    ) -> Bool {
+        guard !keywords.isEmpty else { return false }
+        let tokens = TextNormalizer.tokenizeTranscript(transcript, localeIdentifier: localeIdentifier)
+        guard !tokens.isEmpty else { return false }
+        let recent = Array(tokens.suffix(6))
+
+        for keyword in keywords {
+            let kwTokens = TextNormalizer.tokenizeTranscript(keyword, localeIdentifier: localeIdentifier)
+            guard kwTokens.count == 1 else { continue }
+            let kw = foldTurkishDiacritics(kwTokens[0])
+            let kwSkel = TextNormalizer.phoneticSkeleton(kw)
+
+            for rawTok in recent {
+                guard !TextNormalizer.shortStopWords.contains(rawTok) else { continue }
+                let tok = foldTurkishDiacritics(rawTok)
+                if kw.count == 3 {
+                    if tok.count == 3, kwSkel.count >= 2, TextNormalizer.phoneticSkeleton(tok) == kwSkel {
+                        return true
+                    }
+                } else if kw.count >= 5 {
+                    if tok.count >= 4 {
+                        if damerauSimilarity(tok, kw) >= 0.65 {
+                            return true
+                        }
+                        if tok == String(kw.dropFirst()) {
+                            return true
+                        }
+                    }
+                }
+            }
+        }
+        return false
     }
 
     /// Eşleşen tetik kelimenin aktif konum çevresindeki PDF metninde gerçekten geçip geçmediğini kontrol eder.
@@ -478,15 +570,23 @@ extension ReaderViewModel {
             return
         }
 
-        // 3. Çoklu Sağlayıcı Akıllı Sıra Algılama (Groq -> Cloudflare -> Gemini 3.5):
+        // 3. Çoklu Sağlayıcı Akıllı Sıra Algılama (Groq -> Cloudflare -> Gemini):
         //    - İsim gerçekten yakın PDF metninde geçiyorsa kitap içi karakter mi yoksa öğrenci mi ayırt eder.
-        //    - İsim geçmediyse ama PDF dışı konuşmada sınıf çağrı ipucu ("sıradaki", "devam et") varsa dolaylı çağrıyı yakalar.
+        //    - İsim geçmediyse ama PDF dışı konuşmada sınıf çağrı ipucu ("sıradaki", "devam et") veya
+        //      3/5/6 harfli tetik kelimeye fonetik yakın-ıska varsa yalnızca AI onayıyla (>= 0.78) doğrular.
         let hasOffTextCue = !didMatchPDF && hasCue
-        guard literalMatch != nil || hasOffTextCue else { return }
+        let hasNearMiss = (!didMatchPDF && literalMatch == nil)
+            && Self.hasOffTextNearMissCandidate(
+                in: transcript,
+                keywords: keywords,
+                localeIdentifier: settings.speechLanguage.rawValue
+            )
+        guard literalMatch != nil || hasOffTextCue || hasNearMiss else { return }
 
         let tailKey = String(rollingTranscript.suffix(80)).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !tailKey.isEmpty, tailKey != lastGeminiCheckedTranscriptTail else { return }
-        guard now.timeIntervalSince(lastGeminiTriggerCheckDate) >= 6.0 else { return }
+        let aiCooldown: TimeInterval = hasNearMiss ? 2.5 : 6.0
+        guard now.timeIntervalSince(lastGeminiTriggerCheckDate) >= aiCooldown else { return }
         guard inFlightTurnAITask == nil else { return }
 
         lastGeminiTriggerCheckDate = now

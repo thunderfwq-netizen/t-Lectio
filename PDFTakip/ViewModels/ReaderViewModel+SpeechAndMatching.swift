@@ -98,16 +98,19 @@ extension ReaderViewModel {
         }
         matcher.resetTranscriptBuffer()
         resetTriggerRollingBuffer()
+        let turkishLocale = Locale(identifier: "tr_TR")
         let triggerKeyterms = settings.parsedTriggerKeywords
             .flatMap { $0.split(separator: " ").map(String.init) }
             .filter { $0.count >= 3 }
+            .map { Self.turkishTitleCase($0, locale: turkishLocale) }
         var combinedKeyterms: [String] = []
         var seenKt = Set<String>()
-        for term in Array(triggerKeyterms.prefix(6)) + documentKeyterms {
-            let key = term.lowercased()
+        // Tüm PDF keyterm'lerini (29+) koruyarak tetik isimlerini Title Case öncelikle başa ekle (500-token sınırının <%10'u)
+        for term in Array(triggerKeyterms.prefix(10)) + documentKeyterms {
+            let key = term.lowercased(with: turkishLocale)
             if seenKt.insert(key).inserted {
                 combinedKeyterms.append(term)
-                if combinedKeyterms.count >= 35 { break }
+                if combinedKeyterms.count >= 45 { break }
             }
         }
         let combinedHints = Array((Array(triggerKeyterms.prefix(6)) + upcomingWords(limit: 30)).prefix(35))

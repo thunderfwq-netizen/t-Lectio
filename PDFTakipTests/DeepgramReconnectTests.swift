@@ -50,4 +50,95 @@ final class DeepgramReconnectTests: XCTestCase {
         let memMB = LiveDiagnosticsMonitor.currentPhysicalMemoryMB()
         XCTAssertGreaterThan(memMB, 0.0)
     }
+
+    // MARK: - Kademe A (0 Risk) Deepgram + Tetikleyici Kelime Testleri
+
+    func testDeepgramNoDelayAndFinalizeConstantsPreserved() {
+        let url = DeepgramWebSocketService.buildListenURL(
+            model: .nova3,
+            language: .turkish,
+            keyterms: ["İlker", "Can", "edebiyat"]
+        )
+        let abs = url?.absoluteString ?? ""
+        XCTAssertTrue(abs.contains("no_delay=true"))
+        XCTAssertTrue(abs.contains("endpointing=100"))
+        XCTAssertEqual(DeepgramWebSocketService.silenceFinalizeDelaySeconds, 0.22, accuracy: 0.001)
+        XCTAssertEqual(DeepgramWebSocketService.minFinalizeIntervalSeconds, 0.80, accuracy: 0.001)
+    }
+
+    func testDeepgramDecodeTranscriptEventHandlesSpeechFinalAndEmptyFinalize() {
+        let speechFinalJSON = """
+        {"type":"Results","is_final":false,"speech_final":true,"from_finalize":false,"channel":{"alternatives":[{"transcript":"Can sıradaki"}]}}
+        """
+        let event1 = DeepgramWebSocketService.decodeTranscriptEvent(from: speechFinalJSON)
+        XCTAssertNotNil(event1)
+        XCTAssertEqual(event1?.transcript, "Can sıradaki")
+        XCTAssertTrue(event1?.isFinal == true)
+        XCTAssertTrue(event1?.isBoundary == true)
+
+        let emptyFinalizeJSON = """
+        {"type":"Results","is_final":true,"speech_final":false,"from_finalize":true,"channel":{"alternatives":[{"transcript":""}]}}
+        """
+        let event2 = DeepgramWebSocketService.decodeTranscriptEvent(from: emptyFinalizeJSON)
+        XCTAssertNotNil(event2)
+        XCTAssertEqual(event2?.transcript, "")
+        XCTAssertTrue(event2?.isFinal == true)
+        XCTAssertTrue(event2?.isBoundary == true)
+    }
+
+    @MainActor
+    func testTurkishTitleCaseAndDamerauSimilarity() {
+        let trLocale = Locale(identifier: "tr_TR")
+        XCTAssertEqual(ReaderViewModel.turkishTitleCase("ilker", locale: trLocale), "İlker")
+        XCTAssertEqual(ReaderViewModel.turkishTitleCase("ışıl", locale: trLocale), "Işıl")
+        XCTAssertEqual(ReaderViewModel.turkishTitleCase("can", locale: trLocale), "Can")
+
+        // 5 harfli tek transpozisyon: "amhet" <-> "ahmet" = 1 Damerau düzenleme → 1 - 1/5 = 0.80
+        XCTAssertEqual(ReaderViewModel.damerauSimilarity("amhet", "ahmet"), 0.80, accuracy: 0.001)
+        // 6 harfli tek silme: "mehme" <-> "mehmet" = 1 düzenleme → 1 - 1/6 ≈ 0.833
+        XCTAssertGreaterThanOrEqual(ReaderViewModel.damerauSimilarity("mehme", "mehmet"), 0.83)
+    }
+
+    @MainActor
+    func testShortVocativeAndOffTextNearMissDetection() {
+        // 3 harfli isim: belirgin hitap eki (-cım) bağlamsız eşleşir; "cam" reddedilir
+        XCTAssertEqual(
+            ReaderViewModel.findTriggeredKeyword(
+                in: "cancım başla",
+                keywords: ["Can"],
+                localeIdentifier: "tr_TR"
+            ),
+            "Can"
+        )
+        XCTAssertNil(
+            ReaderViewModel.findTriggeredKeyword(
+                in: "cam açık kalmış",
+                keywords: ["Can"],
+                localeIdentifier: "tr_TR"
+            )
+        )
+
+        // Metin dışı yakın kaçırma (near-miss) → AI'ya yükseltme adayı
+        XCTAssertTrue(
+            ReaderViewModel.hasOffTextNearMissCandidate(
+                in: "kan sıradaki",
+                keywords: ["can"],
+                localeIdentifier: "tr_TR"
+            )
+        )
+        XCTAssertTrue(
+            ReaderViewModel.hasOffTextNearMissCandidate(
+                in: "amete oku",
+                keywords: ["ahmet"],
+                localeIdentifier: "tr_TR"
+            )
+        )
+        XCTAssertFalse(
+            ReaderViewModel.hasOffTextNearMissCandidate(
+                in: "bugün hava çok güzel",
+                keywords: ["can", "ahmet", "mehmet"],
+                localeIdentifier: "tr_TR"
+            )
+        )
+    }
 }

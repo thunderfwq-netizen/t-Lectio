@@ -128,10 +128,10 @@ final class ClassroomAudioProcessor {
             rms = 0.0
         }
 
-        // 4A: Dinamik sınıf gürültü tabanı takibi (hızlı düşüş, çok yavaş yükseliş)
+        // 4A: Dinamik sınıf gürültü tabanı takibi (hızlı düşüş, konuşma anında tırmanmayı dondurma)
         if rms < estimatedNoiseFloor {
             estimatedNoiseFloor += (rms - estimatedNoiseFloor) * 0.20
-        } else {
+        } else if rms <= estimatedNoiseFloor * 2.5 {
             estimatedNoiseFloor += (rms - estimatedNoiseFloor) * 0.008
         }
         estimatedNoiseFloor = max(0.0012, min(0.035, estimatedNoiseFloor))
