@@ -210,6 +210,34 @@ jobs:
           path: dist/
           retention-days: 30
 
+      - name: Build Simulator App (Appetize.io)
+        shell: bash
+        run: |
+          set -euo pipefail
+          JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
+          xcodebuild \
+            -project "${PROJECT_NAME}" \
+            -scheme "${SCHEME}" \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim \
+            -parallelizeTargets \
+            -jobs "${JOBS}" \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_PREVIEWS=NO \
+            build
+          mkdir -p "$GITHUB_WORKSPACE/dist-sim"
+          (cd build/sim/Build/Products/Release-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/dist-sim/tLectio-Simulator.app.zip" "${SCHEME}.app")
+
+      - name: Upload Simulator Build (Appetize.io)
+        uses: actions/upload-artifact@v6
+        with:
+          name: tLectio-Simulator-Appetize
+          path: dist-sim/tLectio-Simulator.app.zip
+          retention-days: 14
+
       - name: Build Summary
         if: always()
         shell: bash
