@@ -1,10 +1,36 @@
 import SwiftUI
+import Combine
 import UIKit
 import UniformTypeIdentifiers
+
+/// Büyük PDF’lerde, termal yükselmede, Düşük Güç Modu’nda veya Saydamlığı Azalt açıkken
+/// canlı GPU blur (`.ultraThinMaterial`) yerine tema uyumlu düz kapsül arka planına geçiş kararını üretir.
+enum AdaptiveChromePolicy {
+    nonisolated static func shouldUseFlatChrome(
+        thermalState: ProcessInfo.ThermalState,
+        isLowPowerMode: Bool,
+        reduceTransparency: Bool,
+        isLargeDocument: Bool
+    ) -> Bool {
+        thermalState != .nominal || isLowPowerMode || reduceTransparency || isLargeDocument
+    }
+
+    static func flatChromeFill(for theme: ReaderTheme) -> Color {
+        switch theme {
+        case .light:
+            return Color(uiColor: .secondarySystemBackground).opacity(0.95)
+        case .dark:
+            return Color(red: 0.13, green: 0.14, blue: 0.17).opacity(0.95)
+        case .sepia:
+            return Color(red: 0.94, green: 0.90, blue: 0.82).opacity(0.96)
+        }
+    }
+}
 
 struct ContentView: View {
     @Environment(ReaderViewModel.self) private var viewModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private enum ActiveLocalSheet: String, Identifiable {
         case pageJump
@@ -21,6 +47,21 @@ struct ContentView: View {
     @State private var currentZoomPercent: Int = 100
     @State private var isZoomMenuExpanded: Bool = false
     @State private var showPageSidebar: Bool = false
+    @State private var currentThermalState: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState
+    @State private var isLowPowerMode: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled
+
+    private var useFlatChrome: Bool {
+        AdaptiveChromePolicy.shouldUseFlatChrome(
+            thermalState: currentThermalState,
+            isLowPowerMode: isLowPowerMode,
+            reduceTransparency: reduceTransparency,
+            isLargeDocument: viewModel.extractedDoc?.isLargeDocument == true
+        )
+    }
+
+    private var flatChromeFill: Color {
+        AdaptiveChromePolicy.flatChromeFill(for: viewModel.settings.theme)
+    }
 
     var body: some View {
         @Bindable var bindableVM = viewModel
@@ -139,7 +180,25 @@ struct ContentView: View {
                     viewModel.syncCurrentWordForModeSwitch()
                 }
                 .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        currentThermalState = ProcessInfo.processInfo.thermalState
+                        isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                    }
                     viewModel.handleScenePhaseChange(newPhase)
+                }
+                .onReceive(
+                    NotificationCenter.default
+                        .publisher(for: ProcessInfo.thermalStateDidChangeNotification)
+                        .receive(on: RunLoop.main)
+                ) { _ in
+                    currentThermalState = ProcessInfo.processInfo.thermalState
+                }
+                .onReceive(
+                    NotificationCenter.default
+                        .publisher(for: .NSProcessInfoPowerStateDidChange)
+                        .receive(on: RunLoop.main)
+                ) { _ in
+                    isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
                 }
                 .overlay(alignment: .top) {
                     if viewModel.isNameAlertActive {
@@ -168,9 +227,12 @@ struct ContentView: View {
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.primary)
                             .frame(width: 38, height: 38)
-                            .background(.ultraThinMaterial, in: Circle())
-                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.7))
-                            .shadow(color: .black.opacity(0.16), radius: 6, y: 2)
+                            .background(
+                                useFlatChrome ? AnyShapeStyle(flatChromeFill) : AnyShapeStyle(.ultraThinMaterial),
+                                in: Circle()
+                            )
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(useFlatChrome ? 0.18 : 0.14), lineWidth: 0.7))
+                            .shadow(color: .black.opacity(useFlatChrome ? 0.10 : 0.16), radius: useFlatChrome ? 3 : 6, y: useFlatChrome ? 1 : 2)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("pageThumbnailSidebarButton")
@@ -188,6 +250,8 @@ struct ContentView: View {
                             documentID: doc.documentID,
                             pageCount: doc.pageCount,
                             currentPageIndex: viewModel.activeToken?.pageIndex ?? 0,
+                            useFlatChrome: useFlatChrome,
+                            flatChromeFill: flatChromeFill,
                             onSelectPage: { pageIdx in
                                 if viewModel.settings.hapticsEnabled {
                                     UISelectionFeedbackGenerator().selectionChanged()
@@ -324,12 +388,15 @@ struct ContentView: View {
             .accessibilityLabel(isZoomMenuExpanded ? "Yakınlaştırma menüsünü kapat" : "Yakınlaştırma menüsünü aç")
         }
         .foregroundStyle(.primary)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(
+            useFlatChrome ? AnyShapeStyle(flatChromeFill) : AnyShapeStyle(.ultraThinMaterial),
+            in: Capsule()
+        )
         .overlay(
             Capsule()
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                .strokeBorder(Color.primary.opacity(useFlatChrome ? 0.14 : 0.10), lineWidth: useFlatChrome ? 0.6 : 0.5)
         )
-        .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
+        .shadow(color: .black.opacity(useFlatChrome ? 0.08 : 0.10), radius: useFlatChrome ? 4 : 10, y: useFlatChrome ? 2 : 4)
         .animation(.spring(response: 0.34, dampingFraction: 0.78), value: isZoomMenuExpanded)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .padding(.trailing, 12)
@@ -448,15 +515,21 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(
+                    useFlatChrome ? AnyShapeStyle(flatChromeFill) : AnyShapeStyle(.ultraThinMaterial),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                        .strokeBorder(Color.primary.opacity(useFlatChrome ? 0.14 : 0.08), lineWidth: useFlatChrome ? 0.6 : 0.5)
                 )
                 .padding(.horizontal, 16)
             }
 
-            ControlBarView {
+            ControlBarView(
+                useFlatChrome: useFlatChrome,
+                flatChromeFill: flatChromeFill
+            ) {
                 activeLocalSheet = .pageJump
             }
         }

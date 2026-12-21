@@ -1,8 +1,11 @@
 import SwiftUI
+import UIKit
 
 /// PDF içeriğinin üzerinde süzülen, tek elle erişilebilen buzlu cam (.ultraThinMaterial) kontrol kapsülü.
 struct ControlBarView: View {
     @Environment(ReaderViewModel.self) private var viewModel
+    var useFlatChrome: Bool = false
+    var flatChromeFill: Color = Color(uiColor: .secondarySystemBackground).opacity(0.95)
     let onOpenPageJump: () -> Void
 
     private var shouldShowStatusPill: Bool {
@@ -53,10 +56,13 @@ struct ControlBarView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(
+            useFlatChrome ? AnyShapeStyle(flatChromeFill) : AnyShapeStyle(.ultraThinMaterial),
+            in: Capsule()
+        )
         .overlay(
             Capsule()
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                .strokeBorder(Color.primary.opacity(useFlatChrome ? 0.14 : 0.08), lineWidth: useFlatChrome ? 0.6 : 0.5)
         )
         .padding(.horizontal, 16)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -81,12 +87,15 @@ struct ControlBarView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(
+            useFlatChrome ? AnyShapeStyle(flatChromeFill) : AnyShapeStyle(.ultraThinMaterial),
+            in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+        )
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                .strokeBorder(Color.primary.opacity(useFlatChrome ? 0.14 : 0.10), lineWidth: useFlatChrome ? 0.6 : 0.5)
         )
-        .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+        .shadow(color: .black.opacity(useFlatChrome ? 0.08 : 0.12), radius: useFlatChrome ? 4 : 14, y: useFlatChrome ? 2 : 6)
         .padding(.horizontal, 16)
     }
 

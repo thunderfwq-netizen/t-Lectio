@@ -11,6 +11,8 @@ struct PDFPageThumbnailSidebarView: View {
     let documentID: String
     let pageCount: Int
     let currentPageIndex: Int
+    var useFlatChrome: Bool = false
+    var flatChromeFill: Color = Color(uiColor: .secondarySystemBackground).opacity(0.95)
     let onSelectPage: (Int) -> Void
     let onOpenPageSearch: () -> Void
     let onClose: () -> Void
@@ -94,14 +96,17 @@ struct PDFPageThumbnailSidebarView: View {
         }
         .frame(width: 124)
         .frame(maxHeight: .infinity)
-        .background(.ultraThinMaterial, ignoresSafeAreaEdges: [])
+        .background(
+            useFlatChrome ? AnyShapeStyle(flatChromeFill) : AnyShapeStyle(.ultraThinMaterial),
+            ignoresSafeAreaEdges: []
+        )
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(Color.primary.opacity(0.12))
                 .frame(width: 0.6)
         }
         .clipped()
-        .shadow(color: .black.opacity(0.18), radius: 12, x: 4, y: 0)
+        .shadow(color: .black.opacity(useFlatChrome ? 0.10 : 0.18), radius: useFlatChrome ? 4 : 12, x: useFlatChrome ? 2 : 4, y: 0)
     }
 }
 
