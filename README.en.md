@@ -225,11 +225,11 @@ open PDFTakip.xcodeproj
 
 ### Optional Cloud Keys and Spending Limit
 
-Go to **Settings → Connections, Keys, and Demo** within the app:
+Go to the redesigned **Settings → Services & API** screen within the app:
 
-- You can open the official key page for the selected voice engine with a single tap and save the key directly to the **iOS Keychain** using the **Paste** button (only the field for the currently selected engine is visible on the screen).
-- You can track the real-time usage duration, estimated cost in `$`, free quota bar, and custom spending alert limit for the selected cloud engine; you can also perform a real-time credit query for ElevenLabs.
-- With an optional **Gemini API Key**, you can enable contextual word explanations and smart turn alerts.
+- View your live **Connection Status** at a glance across three compact status tiles: **Speech Engine**, **Word AI (Gemini)**, and **Turn AI**.
+- Configure the selected cloud speech engine inside its collapsible **iOS Keychain** card with one-tap **Paste**, and track estimated `$` spend, remaining free minutes, custom spending alerts, and live ElevenLabs credit balance in the **Usage & Quota** meter.
+- Manage **Google Gemini**, **Groq (~180 ms)**, and **Cloudflare Workers AI** keys in clean accordion provider cards, with a live **Active Failover Chain** (`Groq → Cloudflare → Gemini`) for turn alerts and optional contextual word explanations.
 
 > [!IMPORTANT]
 > API keys are never written to the source code or the `Info.plist` file; they are stored only in the device’s encrypted **iOS Keychain**.

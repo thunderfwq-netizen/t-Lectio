@@ -225,11 +225,11 @@ open PDFTakip.xcodeproj
 
 ### İsteğe Bağlı Bulut Anahtarları ve Harcama Limiti
 
-Uygulama içinden **Ayarlar → Bağlantılar, Anahtarlar ve Demo** ekranına giderek:
+Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 
-- Seçili ses motorunun resmi anahtar sayfasını tek dokunuşla açabilir, **Yapıştır** düğmesiyle anahtarını doğrudan **iOS Keychain**'e kaydedebilirsin (ekranda yalnızca o an seçili motorun alanı görünür).
-- Seçili bulut motoru için canlı kullanım süresini, tahmini `$` maliyetini, ücretsiz kota çubuğunu ve özel harcama uyarı limitini takip edebilir; ElevenLabs için canlı kredi sorgusu yapabilirsin.
-- İsteğe bağlı **Gemini API Anahtarı** ile bağlama göre kelime açıklaması ve akıllı sıra uyarısını açabilirsin.
+- Üstteki 3 kartlı **Bağlantı Durumu** özetiyle aktif **Ses Motoru**, **Kelime AI (Gemini)** ve **Sıra AI** durumunu tek bakışta görebilirsin.
+- Seçili bulut ses motorunun anahtarını açılır Keychain kartından **Yapıştır** düğmesiyle tek dokunuşla kaydedebilir; **Kullanım ve Kota** çubuğuyla tahmini `$` harcama, kalan ücretsiz dakika ve ElevenLabs canlı kredilerini takip edebilirsin.
+- **Yapay Zekâ Anahtarları** bölümünde **Google Gemini**, **Groq (~180 ms)** ve **Cloudflare Workers AI** anahtarlarını ayrı açılır kartlarda yönetebilir; görsel **Aktif Yedekleme Zinciri** (`Groq → Cloudflare → Gemini`) ile sıra uyarısı önceliğini ve kelime anlamı açıklamasını kontrol edebilirsin.
 
 > [!IMPORTANT]
 > API anahtarları hiçbir zaman kaynak koda veya `Info.plist` dosyasına yazılmaz; yalnızca cihazın şifreli **iOS Keychain** kasasında saklanır.

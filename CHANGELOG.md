@@ -13,6 +13,7 @@ Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelo
 - **3 Dilli Dokümantasyon:** Türkçe (`README.md`), İngilizce (`README.en.md`) ve İspanyolca (`README.es.md`) dokümantasyon ve GitHub Wiki.
 
 ### Changed
+- **Servisler ve API Arayüzü:** `APIsAndDemoSettingsSubpage` yeniden tasarlandı — 3 sütunlu **Bağlantı Durumu** özeti, Keychain korumalı açılır sağlayıcı kartları (**Google Gemini**, **Groq**, **Cloudflare Workers AI**), görsel **Groq → Cloudflare → Gemini** yedekleme zinciri, kompakt kota göstergesi ve katlanabilir **Okuma Simülatörü**.
 - **Güvenlik:** Google Cloud STT API anahtarı URL sorgu parametresinden (`?key=`) güvenli HTTP başlığına (`X-Goog-Api-Key`) taşındı.
 - **Gizlilik Açıklamaları:** `Info.plist` içindeki `NSSpeechRecognitionUsageDescription` metni tüm cihaz içi ve isteğe bağlı bulut STT sağlayıcılarını yansıtacak şekilde güncellendi.
 - **Modüler Mimari:** `SettingsSheet.swift` 5 ayrı modüle ayrıldı; `WordHighlightOverlayView.swift` (`PDFKitContainerView.swift`'ten) ve `LibraryCardComponents.swift` (`LibrarySheet.swift`'ten) çıkarıldı.

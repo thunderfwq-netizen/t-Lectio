@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 // MARK: - Kategori 5: Servisler ve API
 struct APIsAndDemoSettingsSubpage: View {
     @Environment(ReaderViewModel.self) private var viewModel
+    @Environment(\.openURL) private var openURL
     @Binding var draftSettings: AppSettings
 
     private enum AIProviderSlot: String, Identifiable {
@@ -394,13 +395,16 @@ struct APIsAndDemoSettingsSubpage: View {
 
                 HStack {
                     if let billingURL = selectedEngine.billingDashboardURL {
-                        Link(destination: billingURL) {
+                        Button {
+                            openURL(billingURL)
+                        } label: {
                             Label("Fatura Paneli", systemImage: "creditcard")
                                 .font(.caption.weight(.medium))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(Color.accentColor.opacity(0.12), in: Capsule())
                         }
+                        .buttonStyle(.borderless)
                     }
 
                     Spacer()
@@ -780,13 +784,16 @@ struct APIsAndDemoSettingsSubpage: View {
             Spacer(minLength: 4)
 
             if let consoleURL {
-                Link(destination: consoleURL) {
+                Button {
+                    openURL(consoleURL)
+                } label: {
                     Label(consoleLabel, systemImage: "arrow.up.right")
                         .font(.caption.weight(.medium))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(Color.accentColor.opacity(0.12), in: Capsule())
                 }
+                .buttonStyle(.borderless)
             }
         }
     }

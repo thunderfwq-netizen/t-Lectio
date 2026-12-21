@@ -225,11 +225,11 @@ open PDFTakip.xcodeproj
 
 ### Claves de nube opcionales y límite de gasto
 
-Desde la aplicación, ve a **Ajustes → Conexiones, Claves y Demo**:
+Desde la aplicación, ve a la renovada pantalla **Ajustes → Servicios y API**:
 
-- Puedes abrir la página oficial de claves del motor de audio seleccionado con un solo toque y, mediante el botón **«Pegar»**, guardar la clave directamente en el **llavero de iOS (Keychain)** (en la pantalla solo se muestra el campo del motor seleccionado en ese momento).
-- Puedes hacer un seguimiento del tiempo de uso en tiempo real, el coste estimado en dólares, la barra de cuota gratuita y el límite de aviso de gasto personalizado del motor en la nube seleccionado; además, puedes realizar una consulta de crédito en tiempo real para ElevenLabs.
-- Con la **clave API opcional de Gemini**, puedes activar la explicación contextual de palabras y el aviso inteligente de turno.
+- Consulta tu **Estado de Conexión** de un vistazo en tres tarjetas compactas: **Motor de Voz**, **IA de Palabras (Gemini)** e **IA de Turno**.
+- Configura el motor de voz en la nube seleccionado en su tarjeta desplegable protegida con **iOS Keychain** mediante **Pegar** en un toque, y controla el gasto estimado en `$`, los minutos gratuitos restantes y el saldo en vivo de ElevenLabs desde **Uso y Cuota**.
+- Administra las claves de **Google Gemini**, **Groq (~180 ms)** y **Cloudflare Workers AI** en tarjetas desplegables uniformes, junto con la **Cadena de Respaldo Activa** (`Groq → Cloudflare → Gemini`) para avisos de turno y explicaciones contextuales de palabras.
 
 > [!IMPORTANT]
 > Las claves API nunca se escriben en el código fuente ni en el archivo `Info.plist`; solo se almacenan en el **llavero cifrado de iOS (Keychain)** del dispositivo.
