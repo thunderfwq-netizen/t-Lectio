@@ -9,8 +9,6 @@ final class DeepgramWebSocketService {
     static let euHost = "api.eu.deepgram.com"
     static let batchThresholdBytes = 640   // 20 ms @ 16 kHz Int16 mono (320 örnek x 2 byte — düşük gecikme)
     static let maxPreRollBytes = 48_000    // ~1.5 sn pre-roll ses tamponu
-    static let silenceFinalizeDelaySeconds: CFAbsoluteTime = 0.22
-    static let minFinalizeIntervalSeconds: CFAbsoluteTime = 0.80
 
     private let sendLock = NSLock()
     private let pathMonitor = NWPathMonitor()
@@ -31,11 +29,6 @@ final class DeepgramWebSocketService {
     private var isSocketOpen = false
     private var isNetworkReachable = true
     private var lastPrewarmTime: CFAbsoluteTime = 0
-    private var speechActiveForFinalize = false
-    private var awaitingFinalTranscript = false
-    private var speechEndedAt: CFAbsoluteTime = 0
-    private var lastFinalizeSentAt: CFAbsoluteTime = 0
-    private var finalizeNoiseFloor: Float = 0.006
 
     private var isActive = false
     private var reconnectAttempts = 0
@@ -110,7 +103,6 @@ final class DeepgramWebSocketService {
             URLQueryItem(name: "smart_format", value: "false"),
             URLQueryItem(name: "punctuate", value: "false"),
             URLQueryItem(name: "endpointing", value: "100"),
-            URLQueryItem(name: "no_delay", value: "true"),
             URLQueryItem(name: "mip_opt_out", value: "true")
         ]
         if model == .nova3 && !keyterms.isEmpty {
@@ -185,7 +177,7 @@ final class DeepgramWebSocketService {
         self.apiKey = apiKey
         self.language = language
         self.model = model
-        self.keyterms = Array(keyterms.prefix(45))
+        self.keyterms = Array(keyterms.prefix(35))
         self.onTranscript = onTranscript
         self.onStatusChange = onStatusChange
         self.onError = onError
@@ -199,11 +191,6 @@ final class DeepgramWebSocketService {
         self.pendingBatchData.removeAll(keepingCapacity: true)
         self.preRollChunks.removeAll(keepingCapacity: true)
         self.preRollByteCount = 0
-        self.speechActiveForFinalize = false
-        self.awaitingFinalTranscript = false
-        self.speechEndedAt = 0
-        self.lastFinalizeSentAt = 0
-        self.finalizeNoiseFloor = 0.006
         sendLock.unlock()
 
         connectWebSocket()
@@ -221,11 +208,6 @@ final class DeepgramWebSocketService {
         pendingBatchData.removeAll(keepingCapacity: true)
         preRollChunks.removeAll(keepingCapacity: true)
         preRollByteCount = 0
-        speechActiveForFinalize = false
-        awaitingFinalTranscript = false
-        speechEndedAt = 0
-        lastFinalizeSentAt = 0
-        finalizeNoiseFloor = 0.006
         sendLock.unlock()
 
         let cleanupMainResources = { [weak self] in
@@ -299,71 +281,26 @@ final class DeepgramWebSocketService {
         }
 
         let sampleBuffer = UnsafeBufferPointer(start: channelData.pointee, count: Int(pcmBuffer.frameLength))
-        var absSum: Int64 = 0
-        for sample in sampleBuffer {
-            absSum += abs(Int64(sample))
-        }
-        let chunkLevel: Float = sampleBuffer.isEmpty
-            ? 0.0
-            : Float(Double(absSum) / Double(sampleBuffer.count)) / 32768.0
-        let now = CFAbsoluteTimeGetCurrent()
 
         sendLock.lock()
         guard isActive else {
             sendLock.unlock()
             return
         }
-
-        // Konuşma -> 220 ms ani sessizlik geçişinde tek seferlik Deepgram Finalize boşaltması
-        if chunkLevel < finalizeNoiseFloor {
-            finalizeNoiseFloor += (chunkLevel - finalizeNoiseFloor) * 0.15
-        } else if chunkLevel <= finalizeNoiseFloor * 2.2 {
-            finalizeNoiseFloor += (chunkLevel - finalizeNoiseFloor) * 0.01
-        }
-        finalizeNoiseFloor = max(0.002, min(0.030, finalizeNoiseFloor))
-        let speechThreshold = max(0.012, finalizeNoiseFloor * 2.6)
-
-        var shouldSendFinalize = false
-        if chunkLevel >= speechThreshold {
-            speechActiveForFinalize = true
-            awaitingFinalTranscript = true
-            speechEndedAt = 0
-        } else if speechActiveForFinalize {
-            if speechEndedAt == 0 {
-                speechEndedAt = now
-            } else if now - speechEndedAt >= Self.silenceFinalizeDelaySeconds {
-                speechActiveForFinalize = false
-                speechEndedAt = 0
-                if awaitingFinalTranscript,
-                   isSocketOpen,
-                   now - lastFinalizeSentAt >= Self.minFinalizeIntervalSeconds {
-                    lastFinalizeSentAt = now
-                    awaitingFinalTranscript = false
-                    shouldSendFinalize = true
-                }
-            }
-        }
-
         pendingBatchData.append(sampleBuffer)
-        let readyChunk: Data?
-        if pendingBatchData.count >= Self.batchThresholdBytes {
-            readyChunk = pendingBatchData
-            pendingBatchData.removeAll(keepingCapacity: true)
-        } else {
-            readyChunk = nil
+        guard pendingBatchData.count >= Self.batchThresholdBytes else {
+            sendLock.unlock()
+            return
         }
+        let chunk = pendingBatchData
+        pendingBatchData.removeAll(keepingCapacity: true)
 
-        let activeTask = isSocketOpen ? webSocketTask : nil
-        if let chunk = readyChunk, activeTask == nil {
-            enqueuePreRollLocked(chunk)
-        }
-        sendLock.unlock()
-
-        if let chunk = readyChunk, let task = activeTask {
+        if isSocketOpen, let task = webSocketTask {
+            sendLock.unlock()
             task.send(.data(chunk)) { _ in }
-        }
-        if shouldSendFinalize, let task = activeTask {
-            task.send(.string(#"{"type":"Finalize"}"#)) { _ in }
+        } else {
+            enqueuePreRollLocked(chunk)
+            sendLock.unlock()
         }
     }
 
@@ -561,29 +498,14 @@ final class DeepgramWebSocketService {
         }
     }
 
-    static func decodeTranscriptEvent(from jsonString: String) -> (transcript: String, isFinal: Bool, isBoundary: Bool)? {
-        guard let data = jsonString.data(using: .utf8),
-              let response = try? JSONDecoder().decode(DeepgramResponse.self, from: data) else {
-            return nil
-        }
-        let isFinal = (response.isFinal ?? false) || (response.speechFinal ?? false) || (response.fromFinalize ?? false)
-        let transcript = response.channel?.alternatives.first?.transcript ?? ""
-        return (transcript, isFinal, isFinal)
-    }
-
     private func parseDeepgramJSON(_ jsonString: String) {
-        guard let event = Self.decodeTranscriptEvent(from: jsonString) else {
+        guard let data = jsonString.data(using: .utf8),
+              let response = try? JSONDecoder().decode(DeepgramResponse.self, from: data),
+              let transcript = response.channel?.alternatives.first?.transcript,
+              !transcript.isEmpty else {
             return
         }
-        if event.isBoundary {
-            sendLock.lock()
-            awaitingFinalTranscript = false
-            sendLock.unlock()
-        }
-        guard !event.transcript.isEmpty else {
-            return
-        }
-        onTranscript?(event.transcript, event.isFinal)
+        onTranscript?(transcript, response.isFinal ?? false)
     }
 
     private func startKeepAliveTimer() {
@@ -656,14 +578,10 @@ private final class WebSocketDelegateBridge: NSObject, URLSessionWebSocketDelega
 
 private struct DeepgramResponse: Decodable {
     let isFinal: Bool?
-    let speechFinal: Bool?
-    let fromFinalize: Bool?
     let channel: Channel?
 
     enum CodingKeys: String, CodingKey {
         case isFinal = "is_final"
-        case speechFinal = "speech_final"
-        case fromFinalize = "from_finalize"
         case channel
     }
 
