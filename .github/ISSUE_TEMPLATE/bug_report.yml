@@ -1,0 +1,45 @@
+name: Hata Bildirimi (Bug Report)
+description: Uygulamada karşılaştığınız bir hatayı bildirin
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Lütfen özel PDF dosyalarınızı, ses kayıtlarınızı veya API anahtarlarınızı paylaşmayın."
+  - type: input
+    id: device
+    attributes:
+      label: Cihaz Modeli ve iOS Sürümü
+      placeholder: "Örn: iPhone 15 · iOS 27.0"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Uygulama Sürümü / Commit
+      placeholder: "Örn: v1.0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Aktif Konuşma Motoru
+      options:
+        - Apple Yeni Nesil (SpeechAnalyzer)
+        - Apple Klasik (SFSpeechRecognizer)
+        - Deepgram Nova-3
+        - Diğer Bulut STT
+        - Ses motoru ile ilgili değil
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Yeniden Üretme Adımları
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: telemetry
+    attributes:
+      label: Anonim Telemetri JSON (İsteğe Bağlı)
+      placeholder: "Gizli HUD'dan kopyalanan anonim JSON çıktısı"
