@@ -192,7 +192,7 @@ PDFTakip/
 │   ├── ViewModels/                  # ReaderViewModel ve modüler uzantıları
 │   ├── Views/                       # Okuyucu, Odak Modu, Kütüphane, Kelime Defteri, Ayarlar
 │   └── Resources/                   # Info.plist & PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # 13 kapsamlı birim ve dayanıklılık test paketi
+├── PDFTakipTests/                   # 15 kapsamlı birim ve dayanıklılık test paketi
 └── PDFTakipUITests/                 # Arayüz otomasyon testleri
 ```
 
@@ -244,18 +244,31 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 ## 🧪 Test ve Kalite Güvencesi
 
 <details>
-<summary><b>✅ 13 Birim Test Paketi + UI Testleri</b></summary>
+<summary><b>✅ 15 Birim Test Paketi + UI Testleri</b></summary>
 <br/>
 
 | Kategori | Test Paketleri |
 | :--- | :--- |
 | **Eşleştirme & Dil** | `WordMatcherEngineTests`, `TextNormalizerTests`, `SpeechToleranceTests` |
 | **Gerçek Zamanlı Takip** | `RealTimeTrackingQATests`, `TwentyLevelMatrixAndDominoTests`, `EkstremAndTransitionTests` |
-| **Ses, Ağ & Dayanıklılık** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests` |
-| **Uygulama & Kalıcılık** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests` |
+| **Ses, Ağ & Dayanıklılık** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests`, `PartialGuardAndCloudSTTTests` |
+| **Uygulama & Kalıcılık** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests`, `PDFExtractorTests` |
 | **Arayüz Otomasyonu** | `PDFTakipUITests` |
 
 </details>
+
+### Fiziksel Cihaz Doğrulaması (iPhone 15 · iOS 27.0 — 22 Aralık 2026)
+
+Gerçek **iPhone 15 (`iPhone15,4`)** üzerinde **18/19 senaryo GEÇTİ, 1 senaryo KISMI** (ayrıntılar: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)):
+
+| Test / Senaryo | Doğrulanan Ölçüm | Durum |
+| :--- | :--- | :---: |
+| **Yerleşik 4'lü Benchmark** | 500/500 sıralı eşl. ort. `0.011 ms` (P95 `0.016 ms`), `22/22` bozuk/aksanlı, `10 syf` PDFKit `60.8 ms` (`+1.2 MB`), `60 FPS`, UI `0.00 ms` | **GEÇTİ** |
+| **25 Dk Arka Plan + PiP (Aktif Oyun)** | 316 syf / 99.471 kel. Deepgram oturumu; 0 crash, `136.4 → 143.8 MB` (`+7.4 MB` delta, pik `236 MB`), `60 FPS`, ısı `Normal` | **GEÇTİ** |
+| **Uçak Modu → Fallback → Bulut Dönüşü** | Çevrimdışı Apple düşüşü ve ağ gelince otomatik Deepgram dönüşü (`129.5 → 121.5 MB`, `0 MB` delta, `60 FPS`) | **GEÇTİ** |
+| **Siri / Çağrı / Bluetooth & Sıra Uyarısı** | Siri otomatik toparlama, gelen çağrı, Bluetooth kulaklık canlı geçiş, arka plan PiP `SIRA SENDE` + yerel bildirim | **GEÇTİ** |
+| **400 Syf Stres, Ardışık OCR & Yedekleme** | 50+ MB çift sütun (pik `177 MB → 109.9 MB`), 301+199 syf OCR (pik `227.7 → 123 MB`), JSON yedek/geri yükleme + Gemini kartı | **GEÇTİ** |
+| **Çoklu Bulut STT & `X-Goog-Api-Key`** | Deepgram EU canlı + Google Cloud 403 otomatik Cihaz İçi fallback doğrulandı; faturalı Google Cloud akışı kartlı hesap gerektirir | **KISMI** |
 
 ```bash
 xcodebuild test \

@@ -192,7 +192,7 @@ PDFTakip/
 │   ├── ViewModels/                  # ReaderViewModel and modular extensions
 │   ├── Views/                       # Reader, Focus Mode, Library, Word Book, Settings
 │   └── Resources/                   # Info.plist & PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # A comprehensive package of 13 unit and robustness tests
+├── PDFTakipTests/                   # A comprehensive package of 15 unit and robustness tests
 └── PDFTakipUITests/                 # UI automation tests
 ```
 
@@ -244,18 +244,31 @@ The `.github/workflows/build-ios.yml` workflow builds the project with `XcodeGen
 ## 🧪 Testing and Quality Assurance
 
 <details>
-<summary><b>✅ 13 Unit Test Suites + UI Tests</b></summary>
+<summary><b>✅ 15 Unit Test Suites + UI Tests</b></summary>
 <br/>
 
 | Category | Test Suites |
 | :--- | :--- |
 | **Matching & Language** | `WordMatcherEngineTests`, `TextNormalizerTests`, `SpeechToleranceTests` |
 | **Real-Time Tracking** | `RealTimeTrackingQATests`, `TwentyLevelMatrixAndDominoTests`, `EkstremAndTransitionTests` |
-| **Audio, Network & Robustness** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests` |
-| **Application & Persistence** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests` |
+| **Audio, Network & Robustness** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests`, `PartialGuardAndCloudSTTTests` |
+| **Application & Persistence** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests`, `PDFExtractorTests` |
 | **UI Automation** | `PDFTakipUITests` |
 
 </details>
+
+### Physical Device Verification (iPhone 15 · iOS 27.0 — Dec 22, 2026)
+
+Verified on physical **iPhone 15 (`iPhone15,4`)** hardware — **18/19 PASSED, 1 PARTIAL** (full matrix: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)):
+
+| Scenario | Verified Hardware Metrics | Status |
+| :--- | :--- | :---: |
+| **Built-in 4-Suite Benchmark** | 500/500 sequential match avg `0.011 ms` (P95 `0.016 ms`), `22/22` corrupted/accented, 10-page PDFKit `60.8 ms` (`+1.2 MB`), `60 FPS`, UI `0.00 ms` | **PASSED** |
+| **25-Min Background + PiP (Active Game)** | 316-page / 99,471-word Deepgram session; 0 crashes, `136.4 → 143.8 MB` (`+7.4 MB` delta, peak `236 MB`), `60 FPS`, thermal `Normal` | **PASSED** |
+| **Airplane Mode → Fallback → Auto-Recovery** | Smooth offline Apple fallback and automatic Deepgram recovery (`129.5 → 121.5 MB`, `0 MB` delta, `60 FPS`) | **PASSED** |
+| **Siri / Call / Bluetooth & Turn Alert** | Auto-recovery after Siri & incoming calls, live Bluetooth headset switch, background PiP turn alert + local notification | **PASSED** |
+| **400-Page Stress, OCR & JSON Backup** | 50+ MB dual-column (peak `177 → 109.9 MB`), 301+199p OCR (peak `227.7 → 123 MB`), JSON backup/restore + Gemini card | **PASSED** |
+| **Multi-Cloud STT & `X-Goog-Api-Key`** | Deepgram EU live + instant on-device fallback on Google Cloud 403 verified; billed Google Cloud stream requires a card-enabled account | **PARTIAL** |
 
 ```bash
 xcodebuild test \

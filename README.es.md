@@ -192,7 +192,7 @@ PDFTakip/
 │   ├── ViewModels/                  # ReaderViewModel y sus extensiones modulares
 │   ├── Views/                       # Lector, Modo de Enfoque, Biblioteca, Libro de palabras, Ajustes
 │   └── Resources/                   # Info.plist y PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # Paquete completo de 13 pruebas unitarias y de resistencia
+├── PDFTakipTests/                   # Paquete completo de 15 pruebas unitarias y de resistencia
 └── PDFTakipUITests/                 # Pruebas de automatización de la interfaz
 ```
 
@@ -244,18 +244,31 @@ El flujo de trabajo `.github/workflows/build-ios.yml` compila el proyecto con `X
 ## 🧪 Pruebas y garantía de calidad
 
 <details>
-<summary><b>✅ 13 paquetes de pruebas unitarias + pruebas de interfaz de usuario</b></summary>
+<summary><b>✅ 15 paquetes de pruebas unitarias + pruebas de interfaz de usuario</b></summary>
 <br/>
 
 | Categoría | Paquetes de pruebas |
 | :--- | :--- |
 | **Emparejamiento y lenguaje** | `WordMatcherEngineTests`, `TextNormalizerTests`, `SpeechToleranceTests` |
 | **Seguimiento en tiempo real** | `RealTimeTrackingQATests`, `TwentyLevelMatrixAndDominoTests`, `EkstremAndTransitionTests` |
-| **Sonido, red y resistencia** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests` |
-| **Aplicación y persistencia** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests` |
+| **Sonido, red y resistencia** | `AudioAndPiPTests`, `DeepgramReconnectTests`, `CriticalReliabilityAndBackpressureTests`, `PartialGuardAndCloudSTTTests` |
+| **Aplicación y persistencia** | `CoreReliabilityTests`, `ReaderViewModelTests`, `LearningIntelligenceTests`, `PersistenceAndVocabTests`, `PDFExtractorTests` |
 | **Automatización de la interfaz** | `PDFTakipUITests` |
 
 </details>
+
+### Verificación en Dispositivo Físico (iPhone 15 · iOS 27.0 — 22 dic. 2026)
+
+Verificado en hardware real **iPhone 15 (`iPhone15,4`)** — **18/19 APROBADO, 1 PARCIAL** (matriz completa: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)):
+
+| Escenario | Métricas de Hardware Verificadas | Estado |
+| :--- | :--- | :---: |
+| **Benchmark Integrado (4 pruebas)** | 500/500 emparejamiento prom. `0.011 ms` (P95 `0.016 ms`), `22/22` corruptas/acentuadas, PDFKit 10 pág. `60.8 ms` (`+1.2 MB`), `60 FPS`, UI `0.00 ms` | **APROBADO** |
+| **25 Min en Segundo Plano + PiP (Juego Activo)** | Sesión Deepgram 316 pág. / 99.471 palabras; 0 fallos, `136.4 → 143.8 MB` (`+7.4 MB`, pico `236 MB`), `60 FPS`, térmico `Normal` | **APROBADO** |
+| **Modo Avión → Respaldo → Recuperación Auto** | Cambio fluido a Apple local y retorno automático a Deepgram (`129.5 → 121.5 MB`, delta `0 MB`, `60 FPS`) | **APROBADO** |
+| **Siri / Llamada / Bluetooth y Alerta de Turno** | Recuperación automática tras Siri y llamadas, cambio en vivo a auriculares Bluetooth, alerta de turno PiP + notificación local | **APROBADO** |
+| **Estrés 400 Pág., OCR y Copia JSON** | PDF 50+ MB doble columna (pico `177 → 109.9 MB`), OCR 301+199 pág. (pico `227.7 → 123 MB`), respaldo JSON + tarjeta Gemini | **APROBADO** |
+| **Multi-Nube STT y `X-Goog-Api-Key`** | Deepgram UE en vivo + respaldo local automático ante 403 de Google Cloud verificados; flujo de pago de Google Cloud requiere tarjeta | **PARCIAL** |
 
 ```bash
 xcodebuild test \
