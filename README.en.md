@@ -277,7 +277,7 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-Code style is enforced using `.swiftformat` and `.swiftlint.yml` rules; security checks are automatically run via `codeql.yml`.
+CI runs the `PDFTakipTests` unit test suite on every push (`PDFTakipUITests` is available for local / opt-in simulator runs). Code style is enforced using `.swiftformat` and `.swiftlint.yml` rules; security checks are automatically run via `codeql.yml`.
 
 ---
 

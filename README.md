@@ -277,7 +277,7 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-Kod stili `.swiftformat` ve `.swiftlint.yml` kurallarıyla korunur; güvenlik denetimleri `codeql.yml` üzerinden otomatik yürütülür.
+CI iş akışı her push'ta `PDFTakipTests` birim testlerini çalıştırır (`PDFTakipUITests` isteğe bağlı / yerel simülatörde çalıştırılır). Kod stili `.swiftformat` ve `.swiftlint.yml` kurallarıyla korunur; güvenlik denetimleri `codeql.yml` üzerinden otomatik yürütülür.
 
 ---
 
