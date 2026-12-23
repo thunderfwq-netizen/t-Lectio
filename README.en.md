@@ -19,6 +19,7 @@
 [![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20Cloud%20Engines-0EA5E9?style=for-the-badge)](#comparison)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
 [![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
 <br/>
 
@@ -28,6 +29,8 @@
 **[Setup](#setup)** &nbsp;·&nbsp;
 **[Tests](#tests)** &nbsp;·&nbsp;
 **[Privacy](#privacy)**
+
+ · [MIT License](LICENSE) · [GitHub Wiki (30 Pages)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Home)
 
 </div>
 
@@ -67,7 +70,7 @@ Designed to help you keep up with the speaker in lectures, 900+-seat auditoriums
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🏛️ Large Amphitheater Mode (900+ People)</h3>
+      <h3>🏛️ Large Amphitheater Mode (Distant-Audio Profile)</h3>
       A dedicated mode independent of other settings: a distant voice profile for high-ceilinged, echo-prone halls, a 10-second trigger buffer, and automatic return to previous settings when turned off.
     </td>
     <td width="50%" valign="top">
@@ -130,16 +133,18 @@ flowchart LR
 <a id="comparison"></a>
 ## ⚙️ Voice Engines and Tolerance Profiles
 
-| Voice Engine | Operating Mode | Free Quota / Credits | Key Benefit |
-| :--- | :--- | :--- | :--- |
-| **Apple Next-Gen / Classic** | On-device (Offline) | Unlimited free | Zero API setup, maximum privacy |
-| **Deepgram Nova-3 (Pro)** | Real-time WebSocket | $200 one-time credit (~690 hours) | Very low latency, keyword (keyterm) support |
-| **Speechmatics (Linden/Melia)** | Real-time WebSocket (EU) | $100 one-time credit (~330–500 hours) | Strong accuracy in accented speech and noisy environments |
-| **AssemblyAI (3.7 Realtime)** | Real-time WebSocket | $50 one-time credit (~166 hours) | Quick setup without requiring a credit card |
-| **Google Cloud STT** | Live audio streaming | 60 min/month + $300 for new accounts (~312 hours) | Wide language support and Google Cloud integration |
-| **Gladia (EU Server)** | Live V2 WebSocket (EU) | €50 free credit (~73–130 hours) | European server and multilingual support |
-| **Azure AI Speech** | Live audio streaming (Region selectable) | 5 hours free per month (F0 plan) | Free quota renewed every month |
-| **ElevenLabs Scribe** | Real-time WebSocket | 10,000 credits per month (~25–30 min/month) | One-tap live credit check within the app |
+| Speech Engine | Mode | API Key | Key Advantage |
+| :--- | :--- | :---: | :--- |
+| **Apple Next-Gen / Classic** | On-device (Classic falls back to Apple Cloud if unsupported; 45s rotation) | Not required | Zero API setup, offline-first privacy |
+| **Deepgram Nova-3** | Real-time WebSocket | Required | Low latency, keyterm prompting |
+| **Speechmatics** | Real-time WebSocket (EU) | Required | Strong accent and noisy-room accuracy |
+| **AssemblyAI (3.7 Realtime)** | Real-time WebSocket | Required | Fast streaming setup |
+| **Google Cloud STT** | Live audio stream (`X-Goog-Api-Key`) | Required | Broad language coverage & Cloud integration |
+| **Gladia (EU Server)** | Live V2 WebSocket (EU) | Required | European endpoint and multilingual streaming |
+| **Azure AI Speech** | Live audio stream (region-selectable) | Required | Region selection and enterprise language support |
+| **ElevenLabs Scribe** | Real-time WebSocket | Required | One-tap in-app credit check |
+
+> **Pricing & Quota Note (Last checked: Dec 23, 2026):** Because provider free credits and hourly rates change over time, detailed cost estimates are maintained in the [GitHub Wiki — Speech Engines and Cost Analysis](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Speech-Engines-and-Cost-Analysis) (Wiki: 30 pages — 10 TR / 10 EN / 10 ES).
 
 <details>
 <summary><b>🎚️ View Pronunciation and Tolerance Profiles</b></summary>
@@ -179,11 +184,16 @@ flowchart LR
 <summary><b>📁 Expand the entire directory and module tree</b></summary>
 
 ```text
-PDFTakip/
-├── .github/workflows/
-│   ├── build-ios.yml                # XcodeGen + xcodebuild for CI and unsigned .ipa generation
-│   └── codeql.yml                   # Automatic static security analysis
+t-Lectio/
+├── .github/
+│   ├── workflows/
+│   │   ├── build-ios.yml                # XcodeGen + xcodebuild for CI and unsigned .ipa generation
+│   │   └── codeql.yml                   # Automatic static security analysis
 ├── project.yml                      # XcodeGen target and build configuration
+├── LICENSE                          # MIT License
+├── SECURITY.md                      # Security policy (1.0.x pre-release)
+├── CONTRIBUTING.md                  # Contributor guide
+├── DEVICE_TEST_MATRIX.md            # Physical device verification matrix
 ├── PDFTakip/
 │   ├── App/                         # Application entry point (PDFTakipApp)
 │   ├── Audio/                       # Classroom audio processing, Apple STT, Deepgram & 6 Cloud STT, PiP
@@ -284,14 +294,14 @@ CI runs the `PDFTakipTests` unit test suite on every push (`PDFTakipUITests` is 
 <a id="privacy"></a>
 ## 🔒 Privacy and Security
 
-- **Zero Embedded Sensitive Information:** Keys are stored only in the on-device `Keychain`.
-- **Offline-First Architecture:** Apple On-Device Recognition and the system dictionary do not require an internet connection.
-- **Transparent Data Flow:** The AI word explanation sends the relevant word and sentence context only when the user enables it; the `PrivacyInfo.xcprivacy` declaration is complete.
+- **Zero Embedded Secrets:** All API keys are stored exclusively in the encrypted **iOS Keychain** (`ThisDeviceOnly`) and excluded from JSON backups.
+- **Offline-First Core:** PDF files, Vision OCR, Apple on-device speech recognition, and the built-in iOS dictionary require no internet connection.
+- **Transparent Data Flow (Cloud STT & AI):** When you opt into a cloud speech engine (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech, or ElevenLabs), live microphone audio is streamed directly to your selected third-party provider using your own API key. AI word explanations send only the selected word and surrounding sentence context when explicitly requested. `PrivacyInfo.xcprivacy` is included in the project. See [`PRIVACY.md`](PRIVACY.md) for the complete data-flow and privacy policy.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Listens, tracks, and prevents you from missing your turn.*
+**t'Lectio** — *Listens, tracks, and prevents you from missing your turn.* · [MIT License](LICENSE) · [GitHub Wiki (30 Pages)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Home)
 
 </div>

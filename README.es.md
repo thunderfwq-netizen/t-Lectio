@@ -19,6 +19,7 @@
 [![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20STT%20en%20la%20nube-0EA5E9?style=for-the-badge)](#comparacion)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
 [![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
 <br/>
 
@@ -34,7 +35,7 @@
 ---
 
 > [!TIP]
-> **Empieza sin conexión y sin necesidad de instalación:** `t'Lectio` funciona directamente sin necesidad de ninguna clave API gracias al reconocimiento de voz integrado en los dispositivos Apple y al diccionario incorporado de iOS. Cuando necesites precisión en la nube o una explicación de palabras mediante inteligencia artificial, puedes añadir de forma segura la clave del motor que elijas desde la propia aplicación con un solo toque.
+> **Empieza sin conexión y sin configuración ni clave API:** `t'Lectio` funciona directamente sin necesidad de ninguna clave API gracias al reconocimiento de voz integrado en los dispositivos Apple y al diccionario incorporado de iOS. Cuando necesites precisión en la nube o una explicación de palabras mediante inteligencia artificial, puedes añadir de forma segura la clave del motor que elijas desde la propia aplicación con un solo toque.
 
 
 > **Idioma de la Interfaz y Voz:** La interfaz de la app está actualmente en **turco**; el reconocimiento de voz en vivo y el seguimiento de PDF admiten **7 idiomas** (TR, EN, DE, FR, ES, IT, AR).
@@ -46,7 +47,7 @@ Está diseñado para seguir al ponente en clases, en aulas con más de 900 perso
 - **Seguimiento visual de baja latencia:** capa de resaltado `CALayer` personalizada que funciona sobre `PDFKit` sin carga de anotaciones y con protección contra el desplazamiento manual de 3 segundos.
 - **Resistente al discurso fuera del texto:** cuando el ponente sale del PDF para hacer una explicación, el seguimiento no se interrumpe, espera y se bloquea automáticamente al volver al texto.
 - **Modo «Gran Auditorio» (más de 900 personas):** modo especial que se activa y desactiva con un solo botón; activa la detección de voz a distancia, la supresión de eco, la recuperación fonética ampliada y una potente alerta de activación de 4 pulsos; al desactivarlo, restaura tus ajustes personales.
-- **Compatibilidad total incluso con PDF escaneados:** permite buscar al instante en documentos sin capa de texto gracias al motor **Vision OCR**, sensible a la temperatura y al estado de la batería.
+- **Compatibilidad total incluso con PDF escaneados:** extrae en el dispositivo un mapa temporal de palabras y coordenadas mediante Vision OCR para el resaltado en vivo, sin modificar el PDF original ni escribir una capa de texto permanente.
 - **Te acompaña incluso cuando estás en otra aplicación:** visualiza el flujo con la **«Tarjeta pequeña» (PiP)** flotando en segundo plano; cuando oigas tu nombre o la palabra de activación, vuelve al texto con un solo toque gracias a la vibración y la notificación.
 
 ---
@@ -67,7 +68,7 @@ Está diseñado para seguir al ponente en clases, en aulas con más de 900 perso
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🏛️ Modo «Gran Auditorio» (más de 900 personas)</h3>
+      <h3>🏛️ Modo «Gran Auditorio» (Perfil de voz lejana)</h3>
       Modo especial independiente de otros ajustes: perfil de sonido a distancia para salas con techos altos y eco, búfer de activación de 10 segundos y retorno automático a los ajustes anteriores al desactivarlo.
     </td>
     <td width="50%" valign="top">
@@ -130,16 +131,18 @@ flowchart LR
 <a id="comparacion"></a>
 ## ⚙️ Motores de voz y perfiles de tolerancia
 
-| Motor de voz | Modo de funcionamiento | Cuota gratuita / Crédito | Ventaja destacada |
-| :--- | :--- | :--- | :--- |
-| **Apple Nueva generación / Clásico** | Integrado en el dispositivo (sin conexión) | Gratuito ilimitado | Sin configuración de API, máxima privacidad |
-| **Deepgram Nova-3 (Pro)** | WebSocket en tiempo real | 200 $ de crédito único (~690 horas) | Latencia muy baja, compatibilidad con palabras clave (keyterm) |
-| **Speechmatics (Linden/Melia)** | WebSocket en tiempo real (UE) | Crédito único de 100 $ (~330–500 horas) | Gran precisión con acentos y en entornos ruidosos |
-| **AssemblyAI (3.7 Realtime)** | WebSocket en tiempo real | Crédito único de 50 $ (~166 horas) | Configuración rápida sin necesidad de tarjeta de crédito |
-| **Google Cloud STT** | Transmisión de audio en directo | 60 min mensuales + 300 $ para cuentas nuevas (~312 horas) | Amplia variedad de idiomas e integración con Google Cloud |
-| **Gladia (servidor en la UE)** | WebSocket V2 en directo (UE) | 50 € de crédito gratuito (~73–130 horas) | Servidor en Europa y soporte fluido en varios idiomas |
-| **Azure AI Speech** | Transmisión de audio en directo (selección de región) | 5 horas gratis al mes (plan F0) | Cuota gratuita que se renueva cada mes |
-| **ElevenLabs Scribe** | WebSocket en tiempo real | 10 000 créditos al mes (~25–30 min/mes) | Consulta de créditos en tiempo real con un solo toque desde la aplicación |
+| Motor de voz | Modo de operación | Clave API | Ventaja principal |
+| :--- | :--- | :---: | :--- |
+| **Apple Nueva generación / Clásico** | En el dispositivo (Clásico recurre a Apple Cloud si no hay soporte local; rotación de 45 s) | No requiere | Inicio sin configuración, máxima privacidad |
+| **Deepgram Nova-3** | WebSocket en tiempo real | Requerida | Baja latencia y soporte de palabras clave (`keyterm`) |
+| **Speechmatics** | WebSocket en tiempo real (UE) | Requerida | Alta precisión con acentos y ruido ambiental |
+| **AssemblyAI (3.7 Realtime)** | WebSocket en tiempo real | Requerida | Integración rápida en streaming |
+| **Google Cloud STT** | Transmisión en vivo (`X-Goog-Api-Key`) | Requerida | Amplia cobertura de idiomas e integración Cloud |
+| **Gladia (Servidor UE)** | WebSocket V2 en vivo (UE) | Requerida | Servidor europeo y transmisión multilingüe |
+| **Azure AI Speech** | Transmisión en vivo (región seleccionable) | Requerida | Selección de región y soporte empresarial |
+| **ElevenLabs Scribe** | WebSocket en tiempo real | Requerida | Consulta de créditos en vivo desde la app |
+
+> **Nota sobre precios y cuotas (Última verificación: 23 dic. 2026):** Dado que los créditos gratuitos y tarifas cambian con el tiempo, el análisis detallado de costes se mantiene en [GitHub Wiki — Motores de Voz y Análisis de Costes](https://github.com/thunderfwq-netizen/t-Lectio/wiki/ES-Motores-de-Voz-y-Analisis-de-Costes) (Wiki: 30 páginas — 10 TR / 10 EN / 10 ES).
 
 <details>
 <summary><b>🎚️ Ver perfiles de pronunciación y tolerancia</b></summary>
@@ -179,11 +182,16 @@ flowchart LR
 <summary><b>📁 Abrir todo el árbol de directorios y módulos</b></summary>
 
 ```text
-PDFTakip/
-├── .github/workflows/
-│   ├── build-ios.yml                # XcodeGen + xcodebuild: integración continua (CI) y generación de archivos .ipa sin firmar
-│   └── codeql.yml                   # Análisis automático de seguridad estática
+t-Lectio/
+├── .github/
+│   ├── workflows/
+│   │   ├── build-ios.yml                # XcodeGen + xcodebuild: integración continua (CI) y generación de archivos .ipa sin firmar
+│   │   └── codeql.yml                   # Análisis automático de seguridad estática
 ├── project.yml                      # Configuración de objetivos y compilación de XcodeGen
+├── LICENSE                          # Licencia MIT
+├── SECURITY.md                      # Política de seguridad (versión preliminar 1.0.x)
+├── CONTRIBUTING.md                  # Guía de contribución
+├── DEVICE_TEST_MATRIX.md            # Matriz de pruebas en dispositivo físico
 ├── PDFTakip/
 │   ├── App/                         # Punto de entrada de la aplicación (PDFTakipApp)
 │   ├── Audio/                       # Procesamiento de voz de clase, STT de Apple, Deepgram y 6 servicios de STT en la nube, PiP
@@ -284,14 +292,14 @@ CI ejecuta la suite unitaria `PDFTakipTests` en cada push (`PDFTakipUITests` est
 <a id="privacidad"></a>
 ## 🔒 Privacidad y seguridad
 
-- **Cero información confidencial incrustada:** las claves se almacenan únicamente en el `Keychain` interno del dispositivo.
-- **Arquitectura con prioridad offline:** el reconocimiento interno de Apple y el diccionario del sistema no requieren conexión a Internet.
-- **Flujo de datos transparente:** la explicación de la palabra generada por la inteligencia artificial solo envía la palabra en cuestión y el contexto de la frase cuando el usuario la activa; la declaración `PrivacyInfo.xcprivacy` es completa.
+- **Cero secretos incrustados:** Todas las claves API se guardan únicamente en **iOS Keychain** cifrado (`ThisDeviceOnly`) y se excluyen de las copias JSON.
+- **Arquitectura sin conexión por defecto:** Los archivos PDF, Vision OCR, el reconocimiento de voz local de Apple y el diccionario de iOS no requieren conexión a internet.
+- **Flujo de datos transparente (STT en la nube e IA):** Si activas un motor de voz en la nube (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech o ElevenLabs), el audio del micrófono en vivo se transmite directamente al proveedor seleccionado con tu propia clave API. Las explicaciones de palabras con IA envían únicamente la palabra seleccionada y su contexto de oración cuando lo solicitas. Se incluye `PrivacyInfo.xcprivacy`. Consulta [`PRIVACY.md`](PRIVACY.md) para la política completa de privacidad y flujo de datos.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Escucha, sigue y evita que te pierdas tu turno.*
+**t'Lectio** — *Escucha, sigue y evita que te pierdas tu turno.* · [Licencia MIT](LICENSE) · [GitHub Wiki (30 páginas)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/ES-Home)
 
 </div>

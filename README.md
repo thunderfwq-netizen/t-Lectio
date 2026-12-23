@@ -19,6 +19,7 @@
 [![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20Bulut%20Motoru-0EA5E9?style=for-the-badge)](#karsilastirma)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
 [![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
 
 <br/>
 
@@ -67,7 +68,7 @@ Derslerde, 900+ kişilik amfilerde, seminerlerde veya uzun PDF okumalarında kon
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🏛️ Büyük Amfi Modu (900+ Kişi)</h3>
+      <h3>🏛️ Büyük Amfi Modu (Uzak Ses Profili)</h3>
       Diğer ayarlarından bağımsız özel mod: yüksek tavanlı, yankılı salonlar için uzak ses profili, 10 saniyelik tetik tamponu ve kapatınca eski ayarlara otomatik dönüş.
     </td>
     <td width="50%" valign="top">
@@ -127,19 +128,59 @@ flowchart LR
 
 ---
 
+
+<a id="ekran-goruntuleri"></a>
+## 📱 Gerçek Uygulama Ekran Görüntüleri (iPhone 15 · iOS 27.0)
+
+> Aşağıdaki 5 görsel temsili tasarım değil; **iPhone 15 (`iPhone15,4`) · iOS 27.0** üzerinde 22 Aralık 2026 tarihli fiziksel cihaz doğrulamasından alınan gerçek uygulama ekran görüntüleridir (kişisel belge adları anonimleştirilmiştir).
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/focus-mode-live.jpg" alt="Odak Modu ve Canlı Kelime Vurgusu" width="220"><br/>
+      <b>Odak Modu ve Canlı Vurgu</b><br/><sub>PDF üzerinde gerçek zamanlı kelime takibi</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/pip-mini-card.jpg" alt="Arka Plan PiP Küçük Kartı" width="220"><br/>
+      <b>Arka Plan PiP Küçük Kartı</b><br/><sub>Başka uygulama açıkken canlı takip ve Sıra Sende uyarısı</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/telemetry-hud-reader.jpg" alt="Okuyucu ve Canlı Telemetri HUD" width="220"><br/>
+      <b>Okuyucu ve Telemetri HUD</b><br/><sub>Canlı RAM, FPS ve eşleştirme izleme katmanı</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/settings-audio-accessibility.jpg" alt="Ses Motoru ve Erişilebilirlik Ayarları" width="220"><br/>
+      <b>Ses ve Erişilebilirlik Ayarları</b><br/><sub>9 motor seçimi ve Büyük Amfi uzak ses profili</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/device-benchmark-iphone15.jpg" alt="Yerleşik 4'lü Donanım Benchmark" width="220"><br/>
+      <b>Yerleşik 4'lü Benchmark</b><br/><sub>500 kelime bellek içi eşleştirme ve stres testi</sub>
+    </td>
+    <td align="center" width="33%">
+      <b>Ayrıntılı Test Kayıtları</b><br/><sub><a href="DEVICE_TEST_MATRIX.md">DEVICE_TEST_MATRIX.md</a> · <a href="PRIVACY.md">PRIVACY.md</a></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 <a id="karsilastirma"></a>
 ## ⚙️ Ses Motorları ve Tolerans Profilleri
 
-| Ses Motoru | Çalışma Biçimi | Ücretsiz Kota / Kredi | Öne Çıkan Avantaj |
-| :--- | :--- | :--- | :--- |
-| **Apple Yeni Nesil / Klasik** | Cihaz içi (Çevrimdışı) | Sınırsız ücretsiz | Sıfır API kurulumu, maksimum gizlilik |
-| **Deepgram Nova-3 (Pro)** | Gerçek zamanlı WebSocket | $200 tek seferlik kredi (~690 saat) | Çok düşük gecikme, anahtar kelime (keyterm) desteği |
-| **Speechmatics (Linden/Melia)** | Gerçek zamanlı WebSocket (AB) | $100 tek seferlik kredi (~330–500 saat) | Güçlü aksan ve gürültülü ortam doğruluğu |
-| **AssemblyAI (3.7 Realtime)** | Gerçek zamanlı WebSocket | $50 tek seferlik kredi (~166 saat) | Kredi kartı istemeden hızlı kurulum |
-| **Google Cloud STT** | Canlı ses akışı | Aylık 60 dk + yeni hesap $300 (~312 saat) | Geniş dil ve Google Cloud entegrasyonu |
-| **Gladia (AB Sunucu)** | Canlı V2 WebSocket (AB) | €50 ücretsiz kredi (~73–130 saat) | Avrupa sunucusu ve akıcı çoklu dil desteği |
-| **Azure AI Speech** | Canlı ses akışı (Bölge seçmeli) | Aylık 5 saat ücretsiz (F0 planı) | Her ay yenilenen ücretsiz kota |
-| **ElevenLabs Scribe** | Gerçek zamanlı WebSocket | Aylık 10.000 kredi (~25–30 dk/ay) | Uygulama içinden tek dokunuşla canlı kredi sorgulama |
+| Ses Motoru | Çalışma Biçimi | API Anahtarı | Öne Çıkan Avantaj |
+| :--- | :--- | :---: | :--- |
+| **Apple Yeni Nesil / Klasik** | Cihaz içi (Klasik: yerel destek yoksa Apple Bulut, 45 sn rotasyon) | Gerekmez | Sıfır kurulum, varsayılan gizlilik |
+| **Deepgram Nova-3** | Gerçek zamanlı WebSocket | Gerekli | Düşük gecikme, anahtar kelime (`keyterm`) desteği |
+| **Speechmatics** | Gerçek zamanlı WebSocket (AB) | Gerekli | Güçlü aksan ve gürültülü ortam doğruluğu |
+| **AssemblyAI (3.7 Realtime)** | Gerçek zamanlı WebSocket | Gerekli | Hızlı canlı akış entegrasyonu |
+| **Google Cloud STT** | Canlı ses akışı (`X-Goog-Api-Key`) | Gerekli | Geniş dil kapsamı ve Google Cloud entegrasyonu |
+| **Gladia (AB Sunucu)** | Canlı V2 WebSocket (AB) | Gerekli | Avrupa sunucusu ve çok dilli akış |
+| **Azure AI Speech** | Canlı ses akışı (Bölge seçmeli) | Gerekli | Bölge seçimi ve kurumsal dil desteği |
+| **ElevenLabs Scribe** | Gerçek zamanlı WebSocket | Gerekli | Uygulama içi canlı kredi sorgulama |
+
+> **Fiyat ve Kota Notu (Son kontrol: 23 Aralık 2026):** Sağlayıcıların ücretsiz kredileri ve saatlik tarifeleri dönemsel olarak değişebildiği için ayrıntılı maliyet karşılaştırması [GitHub Wiki — Ses Motorları ve Maliyet Analizi](https://github.com/thunderfwq-netizen/t-Lectio/wiki/Ses-Motorlari-ve-Maliyet-Analizi) sayfasında tutulmaktadır (Wiki: 30 sayfa — 10 TR / 10 EN / 10 ES).
 
 <details>
 <summary><b>🎚️ Telaffuz ve Tolerans Profillerini Görüntüle</b></summary>
@@ -179,11 +220,17 @@ flowchart LR
 <summary><b>📁 Tüm dizin ve modül ağacını aç</b></summary>
 
 ```text
-PDFTakip/
-├── .github/workflows/
-│   ├── build-ios.yml                # XcodeGen + xcodebuild CI ve imzasız .ipa üretimi
-│   └── codeql.yml                   # Otomatik statik güvenlik analizi
+t-Lectio/
+├── .github/
+│   ├── workflows/
+│   │   ├── build-ios.yml            # XcodeGen + xcodebuild CI, PDFTakipTests ve imzasız .ipa üretimi
+│   │   └── codeql.yml               # Haftalık (Pazar 03:00 UTC) + manuel statik güvenlik analizi
+│   └── ISSUE_TEMPLATE/              # Hata bildirimi, özellik isteği ve PR şablonları
 ├── project.yml                      # XcodeGen hedef ve derleme yapılandırması
+├── LICENSE                          # MIT Lisansı
+├── SECURITY.md                      # Güvenlik politikası (1.0.x ön sürüm)
+├── CONTRIBUTING.md                  # Katkı ve geliştirici rehberi
+├── DEVICE_TEST_MATRIX.md            # Fiziksel cihaz test matrisi (iPhone 15 · iOS 27.0)
 ├── PDFTakip/
 │   ├── App/                         # Uygulama giriş noktası (PDFTakipApp)
 │   ├── Audio/                       # Sınıf sesi işleme, Apple STT, Deepgram & 6 Bulut STT, PiP
@@ -236,7 +283,7 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 
 ### CI/CD (GitHub Actions)
 
-`.github/workflows/build-ios.yml` iş akışı her `push` ve `pull_request` adımında projeyi `XcodeGen` ile üretir, test paketlerini doğrular ve dağıtıma hazır imzasız `.ipa` paketini otomatik oluşturur.
+`.github/workflows/build-ios.yml` iş akışı `main`/`master` dallarına yapılan kod `push`, `pull_request` ve `v*` etiketlerinde (`**.md`, `LICENSE` ve `.gitignore` değişiklikleri `paths-ignore` ile hariç tutulur) projeyi `XcodeGen 2.42.0` ile üretir, `PDFTakipTests` paketini çalıştırır ve imzasız `tLectio.ipa` + `.sha256` çıktısını oluşturur. `.github/workflows/codeql.yml` ise haftalık Pazar 03:00 UTC ve manuel tetikleme ile çalışır.
 
 ---
 
@@ -277,7 +324,7 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-CI iş akışı her push'ta `PDFTakipTests` birim testlerini çalıştırır (`PDFTakipUITests` isteğe bağlı / yerel simülatörde çalıştırılır). Kod stili `.swiftformat` ve `.swiftlint.yml` kurallarıyla korunur; güvenlik denetimleri `codeql.yml` üzerinden otomatik yürütülür.
+CI iş akışı belge-dışı (`paths-ignore` dışı) kod push/PR'larında `PDFTakipTests` birim testlerini ve zorunlu kalite kapısını (`try!`/`as!`, sabit API anahtarı, `plutil -lint`) çalıştırır (`PDFTakipUITests` yerel simülatörde çalıştırılır). `.swiftformat` ve `.swiftlint.yml` yapılandırma dosyaları yerel geliştirici kontrolleri için depoda yer alır (henüz CI'da otomatik adım olarak çalışmaz); statik güvenlik taramaları `codeql.yml` ile haftalık Pazar 03:00 UTC ve manuel olarak yürütülür.
 
 ---
 
@@ -286,12 +333,12 @@ CI iş akışı her push'ta `PDFTakipTests` birim testlerini çalıştırır (`P
 
 - **Sıfır Gömülü Gizli Bilgi:** Anahtarlar yalnızca cihaz içi `Keychain` üzerinde tutulur.
 - **Çevrimdışı Öncelikli Mimari:** Apple Cihaz İçi Tanıma ve sistem sözlüğü internet bağlantısı gerektirmez.
-- **Şeffaf Veri Akışı:** Yapay zekâ kelime açıklaması yalnızca kullanıcı etkinleştirdiğinde ilgili kelime ve cümle bağlamını gönderir; `PrivacyInfo.xcprivacy` manifesti (UserDefaults ve FileTimestamp API'leri) projeye dahildir.
+- **Şeffaf Veri Akışı (Bulut STT ve AI Ayrımı):** PDF dosyaları ve Vision OCR tamamen cihaz içinde işlenir. İsteğe bağlı bir bulut konuşma tanıma motoru (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech veya ElevenLabs) seçildiğinde, canlı mikrofon sesi kullanıcının kendi API anahtarıyla doğrudan seçili üçüncü taraf STT sağlayıcısına aktarılır. Yapay zekâ kelime açıklaması ise yalnızca kullanıcı tetiklediğinde ilgili kelime ve cümle bağlamını gönderir. `PrivacyInfo.xcprivacy` manifesti projeye dahildir. Ayrıntılı veri akışı ve kullanıcı hakları için [`PRIVACY.md`](PRIVACY.md) belgesini inceleyin.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.*
+**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.* · [MIT Lisansı](LICENSE) · [GitHub Wiki (30 Sayfa)](https://github.com/thunderfwq-netizen/t-Lectio/wiki)
 
 </div>
