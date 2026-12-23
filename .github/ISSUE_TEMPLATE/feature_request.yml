@@ -1,18 +1,46 @@
 name: Özellik Önerisi (Feature Request)
-description: Yeni bir özellik veya iyileştirme önerin
+description: Yeni bir özellik veya mevcut bir akış için iyileştirme önerin
+title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        > **İpucu:** Yeni bir öneri açmadan önce [mevcut Issues listesini](https://github.com/thunderfwq-netizen/t-Lectio/issues) ve [`SUPPORT.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/SUPPORT.md) belgesini kontrol edebilirsiniz.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: İlgili Alan
+      options:
+        - Canlı PDF Takibi & Eşleştirme
+        - Ses Motorları & Büyük Amfi Modu
+        - Taranmış PDF & Vision OCR
+        - Arka Plan, PiP & Sıra Uyarısı
+        - Yapay Zekâ & Kelime Defteri
+        - Arayüz, Erişilebilirlik & Yedekleme
+        - Diğer
+    validations:
+      required: true
+
   - type: textarea
     id: problem
     attributes:
-      label: Hangi sorunu çözüyor?
-      placeholder: "Karşılaştığınız kullanım senaryosunu kısaca anlatın."
+      label: Problem veya Kullanım Senaryosu
+      placeholder: "Hangi durumda eksiklik yaşıyorsunuz ve neyi çözmek istiyorsunuz?"
     validations:
       required: true
+
   - type: textarea
     id: solution
     attributes:
       label: Önerilen Çözüm
-      placeholder: "Nasıl çalışmasını istersiniz?"
+      placeholder: "Özelliğin nasıl çalışmasını istersiniz?"
     validations:
       required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatifler ve Gizlilik / Platform Etkisi (İsteğe Bağlı)
+      placeholder: "Varsa şu an kullandığınız geçici çözüm, ek izin veya bulut servisi gereksinimi..."
