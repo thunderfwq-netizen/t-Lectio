@@ -1,0 +1,115 @@
+name: Documentation Quality Check
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - '**.md'
+      - '.github/assets/**'
+      - '.github/workflows/docs-check.yml'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - '**.md'
+      - '.github/assets/**'
+      - '.github/workflows/docs-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-audit:
+    name: Validate Markdown, Links, Anchors & Parity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Run Documentation Checks
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import pathlib, re, sys
+
+          root = pathlib.Path(".")
+          md_files = sorted(p for p in root.rglob("*.md") if ".git" not in p.parts)
+          errors = []
+
+          def github_slug(heading: str) -> str:
+              s = heading.strip().lower()
+              s = re.sub(r"[^\w\s-]", "", s, flags=re.UNICODE)
+              s = re.sub(r"\s+", "-", s)
+              return s
+
+          # 1. Duplicate case-insensitive filenames in the same directory
+          seen = {}
+          for p in md_files:
+              key = (p.parent.as_posix(), p.name.lower())
+              if key in seen:
+                  errors.append(f"DUPLICATE CASE FILENAME: {seen[key]} vs {p}")
+              seen[key] = p
+
+          for p in md_files:
+              txt = p.read_text(encoding="utf-8")
+              # 2. Escaped HTML tags
+              if re.search(r"&lt;(?:div|picture|table|img|details|summary|a)\b", txt, re.I):
+                  errors.append(f"ESCAPED HTML TAGS in {p}")
+              # 3. Accidental Google search redirect links
+              if "https://www.google.com/search?q=" in txt:
+                  errors.append(f"GOOGLE REDIRECT URL in {p}")
+              # 4. Unclosed fenced code blocks
+              fences = re.findall(r"(?m)^```", txt)
+              if len(fences) % 2 != 0:
+                  errors.append(f"UNCLOSED CODE FENCE ({len(fences)}) in {p}")
+              # 5. Relative file links & image paths
+              for m in re.finditer(r'(?:\]\(|src="|href=")([^)"#]+)(?:[)"#])', txt):
+                  target = m.group(1).strip()
+                  if not target or target.startswith(("http://", "https://", "mailto:", "data:", "#")):
+                      continue
+                  rel = (p.parent / target).resolve()
+                  if not rel.exists():
+                      errors.append(f"BROKEN LOCAL LINK in {p}: {target}")
+              # 6. Internal #anchor links within README files
+              if p.name in ("README.md", "README.en.md", "README.es.md"):
+                  anchors = set(re.findall(r'<a\s+id="([^"]+)"', txt))
+                  for h in re.findall(r"(?m)^#{1,6}\s+(.+)$", txt):
+                      anchors.add(github_slug(h))
+                  for m in re.finditer(r'\]\(#([^)]+)\)', txt):
+                      anc = m.group(1).strip()
+                      if anc not in anchors:
+                          errors.append(f"BROKEN INTERNAL ANCHOR in {p}: #{anc}")
+
+          # 7. Three-language README structural parity
+          for rname in ("README.md", "README.en.md", "README.es.md"):
+              rp = root / rname
+              if not rp.exists():
+                  errors.append(f"MISSING README: {rname}")
+                  continue
+              rtxt = rp.read_text(encoding="utf-8")
+              for required in (
+                  ".github/assets/screenshots/focus-mode-live.jpg",
+                  ".github/assets/screenshots/pip-mini-card.jpg",
+                  "PRIVACY.md",
+                  "SUPPORT.md",
+                  "DEVICE_TEST_MATRIX.md",
+                  "docs-check.yml",
+              ):
+                  if required not in rtxt:
+                      errors.append(f"README PARITY MISSING '{required}' in {rname}")
+
+          # 8. Changelog tag / compare reference links
+          cp = root / "CHANGELOG.md"
+          if cp.exists():
+              ctxt = cp.read_text(encoding="utf-8")
+              for ref in ("[Unreleased]:", "[1.0.1]:", "[1.0.0]:"):
+                  if ref not in ctxt:
+                      errors.append(f"CHANGELOG MISSING REFERENCE LINK: {ref}")
+
+          if errors:
+              print("Documentation check FAILED:")
+              for e in errors:
+                  print(" -", e)
+              sys.exit(1)
+          print(f"Documentation check PASSED ({len(md_files)} Markdown files verified).")
+          PY
