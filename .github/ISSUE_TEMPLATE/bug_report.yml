@@ -1,24 +1,21 @@
 name: Hata Bildirimi (Bug Report)
 description: Uygulamada karşılaştığınız bir hatayı bildirin
+title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: "Lütfen özel PDF dosyalarınızı, ses kayıtlarınızı veya API anahtarlarınızı paylaşmayın."
+      value: |
+        > **Gizlilik ve Güvenlik:** Özel PDF dosyalarınızı, ses kayıtlarınızı, API anahtarlarınızı veya anonimleştirilmemiş yedeklerinizi paylaşmayın. Güvenlik açıkları için herkese açık Issue açmayın; [`SECURITY.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/SECURITY.md) adımlarını izleyin.
+
   - type: input
-    id: device
+    id: environment
     attributes:
-      label: Cihaz Modeli ve iOS Sürümü
-      placeholder: "Örn: iPhone 15 · iOS 27.0"
+      label: Cihaz, iOS ve Uygulama Sürümü
+      placeholder: "Örn: iPhone 15 · iOS 27.0 · 1.0.1 (veya commit SHA)"
     validations:
       required: true
-  - type: input
-    id: version
-    attributes:
-      label: Uygulama Sürümü / Commit
-      placeholder: "Örn: v1.0.1"
-    validations:
-      required: true
+
   - type: dropdown
     id: engine
     attributes:
@@ -27,19 +24,45 @@ body:
         - Apple Yeni Nesil (SpeechAnalyzer)
         - Apple Klasik (SFSpeechRecognizer)
         - Deepgram Nova-3
-        - Diğer Bulut STT
+        - Diğer Bulut STT (Speechmatics / AssemblyAI / Google / Gladia / Azure / ElevenLabs)
         - Ses motoru ile ilgili değil
     validations:
       required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Ne Oldu ve Ne Bekliyordunuz?
+      placeholder: |
+        Gerçekleşen: ...
+        Beklenen: ...
+    validations:
+      required: true
+
   - type: textarea
     id: steps
     attributes:
       label: Yeniden Üretme Adımları
-      placeholder: "1. ...\n2. ...\n3. ..."
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
     validations:
       required: true
+
   - type: textarea
     id: telemetry
     attributes:
       label: Anonim Telemetri JSON (İsteğe Bağlı)
-      placeholder: "Gizli HUD'dan kopyalanan anonim JSON çıktısı"
+      description: Gizli Telemetri HUD ekranından kopyalanan, kişisel dosya adları temizlenmiş JSON çıktısı.
+      render: json
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Gönderim Öncesi Kontrol
+      options:
+        - label: Paylaştığım bilgilerde API anahtarı, özel PDF veya ses kaydı bulunmuyor.
+          required: true
+        - label: Bu bildirim bir güvenlik açığı değildir (güvenlik açıkları için SECURITY.md kullanılır).
+          required: true
