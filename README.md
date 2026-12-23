@@ -27,8 +27,10 @@
 **[Nasıl Çalışır?](#mimari)** &nbsp;·&nbsp;
 **[Motor & Profiller](#karsilastirma)** &nbsp;·&nbsp;
 **[Kurulum](#kurulum)** &nbsp;·&nbsp;
+**[Ekran Görüntüleri](#ekran-goruntuleri)** &nbsp;·&nbsp;
 **[Testler](#testler)** &nbsp;·&nbsp;
-**[Gizlilik](#gizlilik)**
+**[Gizlilik](#gizlilik)** &nbsp;·&nbsp;
+**[Destek](SUPPORT.md)**
 
 </div>
 
@@ -46,8 +48,8 @@ Derslerde, 900+ kişilik amfilerde, seminerlerde veya uzun PDF okumalarında kon
 
 - **Düşük gecikmeli görsel takip:** `PDFKit` üzerinde sıfır annotation yüküyle çalışan özel `CALayer` vurgu katmanı ve 3 saniyelik manuel kaydırma koruması.
 - **Metin dışı konuşmaya dayanıklı:** Konuşmacı PDF dışına çıkıp açıklama yaptığında takibi bozmaz, bekler ve metne döndüğünde otomatik kilitlenir.
-- **Büyük Amfi Modu (900+ Kişi):** Tek anahtarla açılıp kapanabilen özel mod; uzak ses, yankı bastırma, geniş fonetik kurtarma ve 4 darbeli güçlü tetik uyarısını devreye alır, kapatınca kişisel ayarlarını geri yükler.
-- **Taranmış PDF'lerde bile tam destek:** Metin katmanı olmayan belgeleri termal ve pil durumuna duyarlı **Vision OCR** motoruyla anında aranabilir hale getirir.
+- **Büyük Amfi Modu (Uzak Ses Yazılım Profili):** Tek anahtarla açılıp kapanabilen özel profil; uzak ses, yankı bastırma, geniş fonetik kurtarma ve 4 darbeli tetik uyarısını devreye alır, kapatınca önceki ayarlarını geri yükler (900+ kişilik salon için yazılımsal profil doğrulaması; akustik saha kaydı kapsamı için `DEVICE_TEST_MATRIX.md`).
+- **Taranmış PDF'lerde bile tam destek:** Metin katmanı olmayan belgelerden termal ve pil durumuna duyarlı cihaz içi **Vision OCR** ile canlı vurgulama için geçici kelime ve koordinat haritası çıkarır (orijinal PDF değiştirilmez, kalıcı metin katmanı yazılmaz).
 - **Başka uygulamadayken bile seninle:** Arka planda yüzen **Küçük Kart (PiP)** ile akışı gör, adın veya tetik kelimen duyulduğunda titreşim ve bildirimle tek dokunuşta metne dön.
 
 ---
@@ -132,7 +134,7 @@ flowchart LR
 <a id="ekran-goruntuleri"></a>
 ## 📱 Gerçek Uygulama Ekran Görüntüleri (iPhone 15 · iOS 27.0)
 
-> Aşağıdaki 5 görsel temsili tasarım değil; **iPhone 15 (`iPhone15,4`) · iOS 27.0** üzerinde 22 Aralık 2026 tarihli fiziksel cihaz doğrulamasından alınan gerçek uygulama ekran görüntüleridir (kişisel belge adları anonimleştirilmiştir).
+> Sayfa başındaki kapak görseli temsili tanıtım grafiğidir; aşağıdaki 5 görsel ise **iPhone 15 (`iPhone15,4`) · iOS 27.0** üzerinde 22 Aralık 2026 tarihli fiziksel cihaz doğrulamasından alınan **gerçek uygulama ekran görüntüleridir** (kişisel belge adları anonimleştirilmiştir).
 
 <table>
   <tr>
@@ -171,7 +173,8 @@ flowchart LR
 
 | Ses Motoru | Çalışma Biçimi | API Anahtarı | Öne Çıkan Avantaj |
 | :--- | :--- | :---: | :--- |
-| **Apple Yeni Nesil / Klasik** | Cihaz içi (Klasik: yerel destek yoksa Apple Bulut, 45 sn rotasyon) | Gerekmez | Sıfır kurulum, varsayılan gizlilik |
+| **Apple Yeni Nesil (`SpeechAnalyzer`, iOS 26+)** | Cihaz içi (dil modeli yoksa ilk seferde Apple'dan indirir; kurulum sonrası çevrimdışı) | Gerekmez | Sıfır API kurulumu, çevrimdışı öncelikli |
+| **Apple Klasik (`SFSpeechRecognizer`)** | Yerel destek varsa cihaz içi; yoksa Apple Bulut kullanabilir (45 sn rotasyon) | Gerekmez | Geniş iOS 18+ uyumluluğu |
 | **Deepgram Nova-3** | Gerçek zamanlı WebSocket | Gerekli | Düşük gecikme, anahtar kelime (`keyterm`) desteği |
 | **Speechmatics** | Gerçek zamanlı WebSocket (AB) | Gerekli | Güçlü aksan ve gürültülü ortam doğruluğu |
 | **AssemblyAI (3.7 Realtime)** | Gerçek zamanlı WebSocket | Gerekli | Hızlı canlı akış entegrasyonu |
@@ -223,14 +226,20 @@ flowchart LR
 t-Lectio/
 ├── .github/
 │   ├── workflows/
-│   │   ├── build-ios.yml            # XcodeGen + xcodebuild CI, PDFTakipTests ve imzasız .ipa üretimi
-│   │   └── codeql.yml               # Haftalık (Pazar 03:00 UTC) + manuel statik güvenlik analizi
-│   └── ISSUE_TEMPLATE/              # Hata bildirimi, özellik isteği ve PR şablonları
+│   │   ├── build-ios.yml            # XcodeGen 2.42.0 + xcodebuild CI, PDFTakipTests ve imzasız .ipa üretimi
+│   │   ├── codeql.yml               # Haftalık (Pazar 03:00 UTC) + manuel statik güvenlik analizi
+│   │   └── docs-check.yml           # Markdown, bağlantı, anchor ve 3 dilli README kalite kontrolü
+│   ├── ISSUE_TEMPLATE/              # Hata bildirimi ve özellik talebi şablonları
+│   └── PULL_REQUEST_TEMPLATE.md     # Pull Request doğrulama kontrol listesi
 ├── project.yml                      # XcodeGen hedef ve derleme yapılandırması
-├── LICENSE                          # MIT Lisansı
-├── SECURITY.md                      # Güvenlik politikası (1.0.x ön sürüm)
+├── CHANGELOG.md                     # Sürüm geçmişi (1.0.0, 1.0.1 ön sürümleri)
+├── CODE_OF_CONDUCT.md               # Topluluk davranış kuralları (Contributor Covenant 2.1)
 ├── CONTRIBUTING.md                  # Katkı ve geliştirici rehberi
 ├── DEVICE_TEST_MATRIX.md            # Fiziksel cihaz test matrisi (iPhone 15 · iOS 27.0)
+├── LICENSE                          # MIT Lisansı
+├── PRIVACY.md                       # Gizlilik politikası, Keychain ve veri akışı
+├── SECURITY.md                      # Güvenlik politikası (1.0.x ön sürüm)
+├── SUPPORT.md                       # Destek ve yardım merkezi
 ├── PDFTakip/
 │   ├── App/                         # Uygulama giriş noktası (PDFTakipApp)
 │   ├── Audio/                       # Sınıf sesi işleme, Apple STT, Deepgram & 6 Bulut STT, PiP
@@ -239,8 +248,8 @@ t-Lectio/
 │   ├── ViewModels/                  # ReaderViewModel ve modüler uzantıları
 │   ├── Views/                       # Okuyucu, Odak Modu, Kütüphane, Kelime Defteri, Ayarlar
 │   └── Resources/                   # Info.plist & PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # 15 kapsamlı birim ve dayanıklılık test paketi
-└── PDFTakipUITests/                 # Arayüz otomasyon testleri
+├── PDFTakipTests/                   # 15 birim test paketi (108 func test* metodu)
+└── PDFTakipUITests/                 # 1 arayüz otomasyon paketi (5 func test* metodu)
 ```
 
 </details>
@@ -283,7 +292,7 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 
 ### CI/CD (GitHub Actions)
 
-`.github/workflows/build-ios.yml` iş akışı `main`/`master` dallarına yapılan kod `push`, `pull_request` ve `v*` etiketlerinde (`**.md`, `LICENSE` ve `.gitignore` değişiklikleri `paths-ignore` ile hariç tutulur) projeyi `XcodeGen 2.42.0` ile üretir, `PDFTakipTests` paketini çalıştırır ve imzasız `tLectio.ipa` + `.sha256` çıktısını oluşturur. `.github/workflows/codeql.yml` ise haftalık Pazar 03:00 UTC ve manuel tetikleme ile çalışır.
+`.github/workflows/build-ios.yml` iş akışı `main`/`master` dallarına yapılan kod `push`, `pull_request` ve `v*` etiketlerinde (`**.md`, `LICENSE` ve `.gitignore` değişiklikleri `paths-ignore` ile hariç tutulur) projeyi `XcodeGen 2.42.0` ile üretir, `PDFTakipTests` paketini çalıştırır ve imzasız `tLectio.ipa` + `.sha256` çıktısını oluşturur. `.github/workflows/docs-check.yml` her dokümantasyon/görsel değişikliğinde Markdown ve bağlantı doğrulaması yapar; `.github/workflows/codeql.yml` ise haftalık Pazar 03:00 UTC ve manuel tetikleme ile çalışır.
 
 ---
 
@@ -291,7 +300,7 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 ## 🧪 Test ve Kalite Güvencesi
 
 <details>
-<summary><b>✅ 15 Birim Test Paketi + UI Testleri</b></summary>
+<summary><b>✅ 15 Birim Test Paketi (108 Test Metodu) + UI Testleri (5 Metot)</b></summary>
 <br/>
 
 | Kategori | Test Paketleri |
@@ -332,13 +341,13 @@ CI iş akışı belge-dışı (`paths-ignore` dışı) kod push/PR'larında `PDF
 ## 🔒 Gizlilik ve Güvenlik
 
 - **Sıfır Gömülü Gizli Bilgi:** Anahtarlar yalnızca cihaz içi `Keychain` üzerinde tutulur.
-- **Çevrimdışı Öncelikli Mimari:** Apple Cihaz İçi Tanıma ve sistem sözlüğü internet bağlantısı gerektirmez.
+- **Çevrimdışı Öncelikli Mimari:** PDF dosyaları, Vision OCR ve sistem sözlüğü cihaz içinde çalışır. Apple Yeni Nesil (`SpeechAnalyzer`) yalnızca dil modeli cihazda yoksa ilk kurulumda indirme yapar, ardından çevrimdışı çalışır; Apple Klasik (`SFSpeechRecognizer`) ise yerel destek yoksa Apple Bulut kullanabilir.
 - **Şeffaf Veri Akışı (Bulut STT ve AI Ayrımı):** PDF dosyaları ve Vision OCR tamamen cihaz içinde işlenir. İsteğe bağlı bir bulut konuşma tanıma motoru (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech veya ElevenLabs) seçildiğinde, canlı mikrofon sesi kullanıcının kendi API anahtarıyla doğrudan seçili üçüncü taraf STT sağlayıcısına aktarılır. Yapay zekâ kelime açıklaması ise yalnızca kullanıcı tetiklediğinde ilgili kelime ve cümle bağlamını gönderir. `PrivacyInfo.xcprivacy` manifesti projeye dahildir. Ayrıntılı veri akışı ve kullanıcı hakları için [`PRIVACY.md`](PRIVACY.md) belgesini inceleyin.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.* · [MIT Lisansı](LICENSE) · [GitHub Wiki (30 Sayfa)](https://github.com/thunderfwq-netizen/t-Lectio/wiki)
+**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.* · [MIT Lisansı](LICENSE) · [Gizlilik](PRIVACY.md) · [Destek](SUPPORT.md) · [GitHub Wiki (30 Sayfa)](https://github.com/thunderfwq-netizen/t-Lectio/wiki)
 
 </div>

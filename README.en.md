@@ -27,10 +27,10 @@
 **[How It Works](#architecture)** &nbsp;·&nbsp;
 **[Engine & Profiles](#comparison)** &nbsp;·&nbsp;
 **[Setup](#setup)** &nbsp;·&nbsp;
+**[Screenshots](#screenshots)** &nbsp;·&nbsp;
 **[Tests](#tests)** &nbsp;·&nbsp;
-**[Privacy](#privacy)**
-
- · [MIT License](LICENSE) · [GitHub Wiki (30 Pages)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Home)
+**[Privacy](#privacy)** &nbsp;·&nbsp;
+**[Support](SUPPORT.md)**
 
 </div>
 
@@ -48,8 +48,8 @@ Designed to help you keep up with the speaker in lectures, 900+-seat auditoriums
 
 - **Low-latency visual tracking:** A custom `CALayer` highlight layer running on `PDFKit` with zero annotation overhead and 3-second manual scroll protection.
 - **Resistant to off-text speech:** It doesn’t lose track when the speaker steps outside the PDF to make a comment; it waits and automatically locks back onto the text when the speaker returns.
-- **Large Auditorium Mode (900+ People):** A special mode that can be turned on and off with a single button; it activates distant voice detection, echo suppression, extensive phonetic recovery, and a powerful 4-pulse trigger alert, and restores your personal settings when turned off.
-- **Full support even for scanned PDFs:** Makes documents without a text layer instantly searchable using the **Vision OCR** engine, which is sensitive to thermal and battery conditions.
+- **Large Amphitheater Mode (Distant-Audio Software Profile):** A one-tap profile activating distant-voice gain, echo suppression, wide phonetic recovery, and a 4-pulse trigger alert while restoring your previous settings when turned off (software profile verification; see `DEVICE_TEST_MATRIX.md` for scope).
+- **Full support even for scanned PDFs:** Extracts a temporary on-device word and coordinate map via thermal- and battery-aware **Vision OCR** for live highlighting without modifying the original PDF or writing a permanent text layer.
 - **Stays with you even when you’re in another app:** View the stream with the floating **Picture-in-Picture (PiP)** card in the background; when your name or trigger word is heard, return to the text with a single tap via vibration and a notification.
 
 ---
@@ -130,12 +130,50 @@ flowchart LR
 
 ---
 
+<a id="screenshots"></a>
+## 📱 Real App Screenshots (iPhone 15 · iOS 27.0)
+
+> The top hero banner is an illustrative cover graphic; the 5 images below are **real application screenshots** captured during the December 22, 2026 physical hardware verification on **iPhone 15 (`iPhone15,4`) · iOS 27.0** (personal document names anonymized).
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/focus-mode-live.jpg" alt="Focus Mode and Live Word Highlight" width="220"><br/>
+      <b>Focus Mode &amp; Live Highlight</b><br/><sub>Real-time word tracking directly over the PDF</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/pip-mini-card.jpg" alt="Background PiP Mini Card" width="220"><br/>
+      <b>Background PiP Mini Card</b><br/><sub>Live tracking and turn alerts while using another app</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/telemetry-hud-reader.jpg" alt="Reader and Live Telemetry HUD" width="220"><br/>
+      <b>Reader &amp; Telemetry HUD</b><br/><sub>Live RAM, FPS, and word-matching latency monitor</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/settings-audio-accessibility.jpg" alt="Speech Engine and Accessibility Settings" width="220"><br/>
+      <b>Audio &amp; Accessibility Settings</b><br/><sub>9 speech engines and Large Amphitheater profile</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src=".github/assets/screenshots/device-benchmark-iphone15.jpg" alt="Built-in 4-Suite Device Benchmark" width="220"><br/>
+      <b>Built-in 4-Suite Benchmark</b><br/><sub>500-word in-memory matching and PDFKit stress suite</sub>
+    </td>
+    <td align="center" width="33%">
+      <b>Detailed Verification Logs</b><br/><sub><a href="DEVICE_TEST_MATRIX.md">DEVICE_TEST_MATRIX.md</a> · <a href="PRIVACY.md">PRIVACY.md</a></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 <a id="comparison"></a>
 ## ⚙️ Voice Engines and Tolerance Profiles
 
 | Speech Engine | Mode | API Key | Key Advantage |
 | :--- | :--- | :---: | :--- |
-| **Apple Next-Gen / Classic** | On-device (Classic falls back to Apple Cloud if unsupported; 45s rotation) | Not required | Zero API setup, offline-first privacy |
+| **Apple Next-Gen (`SpeechAnalyzer`, iOS 26+)** | On-device (downloads locale model from Apple on first use if missing; offline once installed) | Not required | Zero API setup, offline-first |
+| **Apple Classic (`SFSpeechRecognizer`)** | On-device when supported; may fall back to Apple Cloud otherwise (45s rotation) | Not required | Broad iOS 18+ compatibility |
 | **Deepgram Nova-3** | Real-time WebSocket | Required | Low latency, keyterm prompting |
 | **Speechmatics** | Real-time WebSocket (EU) | Required | Strong accent and noisy-room accuracy |
 | **AssemblyAI (3.7 Realtime)** | Real-time WebSocket | Required | Fast streaming setup |
@@ -187,13 +225,20 @@ flowchart LR
 t-Lectio/
 ├── .github/
 │   ├── workflows/
-│   │   ├── build-ios.yml                # XcodeGen + xcodebuild for CI and unsigned .ipa generation
-│   │   └── codeql.yml                   # Automatic static security analysis
+│   │   ├── build-ios.yml            # XcodeGen 2.42.0 + xcodebuild CI, PDFTakipTests, and unsigned .ipa build
+│   │   ├── codeql.yml               # Weekly (Sunday 03:00 UTC) + manual static security analysis
+│   │   └── docs-check.yml           # Markdown, link, anchor, and 3-language README parity checks
+│   ├── ISSUE_TEMPLATE/              # Bug report and feature request forms
+│   └── PULL_REQUEST_TEMPLATE.md     # Pull request verification checklist
 ├── project.yml                      # XcodeGen target and build configuration
+├── CHANGELOG.md                     # Release history (1.0.0, 1.0.1 pre-releases)
+├── CODE_OF_CONDUCT.md               # Community Code of Conduct (Contributor Covenant 2.1)
+├── CONTRIBUTING.md                  # Contributor and developer guide
+├── DEVICE_TEST_MATRIX.md            # Physical device verification matrix (iPhone 15 · iOS 27.0)
 ├── LICENSE                          # MIT License
+├── PRIVACY.md                       # Privacy policy, Keychain, and data flow
 ├── SECURITY.md                      # Security policy (1.0.x pre-release)
-├── CONTRIBUTING.md                  # Contributor guide
-├── DEVICE_TEST_MATRIX.md            # Physical device verification matrix
+├── SUPPORT.md                       # Support and Help Center
 ├── PDFTakip/
 │   ├── App/                         # Application entry point (PDFTakipApp)
 │   ├── Audio/                       # Classroom audio processing, Apple STT, Deepgram & 6 Cloud STT, PiP
@@ -202,8 +247,8 @@ t-Lectio/
 │   ├── ViewModels/                  # ReaderViewModel and modular extensions
 │   ├── Views/                       # Reader, Focus Mode, Library, Word Book, Settings
 │   └── Resources/                   # Info.plist & PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # A comprehensive package of 15 unit and robustness tests
-└── PDFTakipUITests/                 # UI automation tests
+├── PDFTakipTests/                   # 15 unit test suites (108 func test* methods)
+└── PDFTakipUITests/                 # 1 UI automation test suite (5 func test* methods)
 ```
 
 </details>
@@ -246,7 +291,7 @@ Go to the redesigned **Settings → Services & API** screen within the app:
 
 ### CI/CD (GitHub Actions)
 
-The `.github/workflows/build-ios.yml` workflow builds the project with `XcodeGen` on every `push` and `pull_request`, verifies the test packages, and automatically generates a distribution-ready, unsigned `.ipa` package.
+`.github/workflows/build-ios.yml` runs on code `push` (`main`/`master`), `pull_request`, and `v*` tags (excluding `**.md`, `LICENSE`, and `.gitignore` via `paths-ignore`), generating the project with pinned `XcodeGen 2.42.0`, running `PDFTakipTests`, and packaging an unsigned `tLectio.ipa` + `.sha256`. `.github/workflows/docs-check.yml` validates Markdown, links, anchors, and README parity on documentation/asset changes, while `.github/workflows/codeql.yml` runs weekly (Sunday 03:00 UTC) and on manual dispatch.
 
 ---
 
@@ -254,7 +299,7 @@ The `.github/workflows/build-ios.yml` workflow builds the project with `XcodeGen
 ## 🧪 Testing and Quality Assurance
 
 <details>
-<summary><b>✅ 15 Unit Test Suites + UI Tests</b></summary>
+<summary><b>✅ 15 Unit Test Suites (108 Test Methods) + UI Tests (5 Methods)</b></summary>
 <br/>
 
 | Category | Test Suites |
@@ -287,7 +332,7 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-CI runs the `PDFTakipTests` unit test suite on every push (`PDFTakipUITests` is available for local / opt-in simulator runs). Code style is enforced using `.swiftformat` and `.swiftlint.yml` rules; security checks are automatically run via `codeql.yml`.
+CI runs the `PDFTakipTests` unit test suite (15 files / 108 methods) and mandatory quality gates (`try!`/`as!`, basic regex secret check, `plutil -lint`) on non-doc code pushes/PRs (`PDFTakipUITests` runs locally in Simulator). `.swiftformat` and `.swiftlint.yml` configs are provided for local developer checks (not currently automated in CI); static security scanning runs via `codeql.yml` weekly (Sunday 03:00 UTC) and on manual dispatch.
 
 ---
 
@@ -295,13 +340,13 @@ CI runs the `PDFTakipTests` unit test suite on every push (`PDFTakipUITests` is 
 ## 🔒 Privacy and Security
 
 - **Zero Embedded Secrets:** All API keys are stored exclusively in the encrypted **iOS Keychain** (`ThisDeviceOnly`) and excluded from JSON backups.
-- **Offline-First Core:** PDF files, Vision OCR, Apple on-device speech recognition, and the built-in iOS dictionary require no internet connection.
+- **Offline-First Core:** PDF files, Vision OCR, and the built-in iOS dictionary run locally on-device. Apple Next-Gen (`SpeechAnalyzer`) downloads a locale model from Apple only if not yet installed and runs offline afterward; Apple Classic (`SFSpeechRecognizer`) may fall back to Apple Cloud when on-device recognition is unsupported.
 - **Transparent Data Flow (Cloud STT & AI):** When you opt into a cloud speech engine (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech, or ElevenLabs), live microphone audio is streamed directly to your selected third-party provider using your own API key. AI word explanations send only the selected word and surrounding sentence context when explicitly requested. `PrivacyInfo.xcprivacy` is included in the project. See [`PRIVACY.md`](PRIVACY.md) for the complete data-flow and privacy policy.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Listens, tracks, and prevents you from missing your turn.* · [MIT License](LICENSE) · [GitHub Wiki (30 Pages)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Home)
+**t'Lectio** — *Listens, tracks, and prevents you from missing your turn.* · [MIT License](LICENSE) · [Privacy](PRIVACY.md) · [Support](SUPPORT.md) · [GitHub Wiki (30 Pages)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Home)
 
 </div>

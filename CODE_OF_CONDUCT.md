@@ -1,32 +1,48 @@
 # Topluluk Davranış Kuralları (Code of Conduct)
 
-Bu davranış kuralları [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/) ilkeleri temel alınarak **t'Lectio** açık kaynak topluluğu için hazırlanmıştır.
+Bu davranış kuralları [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/) ilkeleri esas alınarak **t'Lectio** açık kaynak topluluğu için hazırlanmıştır.
 
-## Taahhüdümüz
+## 1. Taahhüdümüz
 
-Yaş, deneyim düzeyi, engellilik, etnik köken, cinsiyet kimliği, dil, din veya kişisel özelliklerden bağımsız olarak herkese açık, saygılı ve tacizden uzak bir katkı ortamı sağlamayı taahhüt ediyoruz.
+Katkıda bulunanlar, kullanıcılar ve proje yöneticileri olarak; yaş, beden yapısı, görünür veya görünmez engellilik, etnik köken, cinsiyet özellikleri, cinsiyet kimliği ve ifadesi, deneyim düzeyi, eğitim, sosyoekonomik durum, uyruk, kişisel görünüm, ırk, kast, din veya cinsel kimlik ve yönelimden bağımsız olarak herkes için tacizden uzak, kapsayıcı ve saygılı bir katılım deneyimi sağlamayı taahhüt ediyoruz.
 
-## Beklenen Davranışlar
+## 2. Standartlarımız
 
-- Teknik eleştirileri kişilere değil koda, mimariye ve somut verilere yöneltmek.
-- Yapıcı geri bildirim vermek ve yapıcı eleştiriyi nezaketle karşılamak.
-- Hata bildirimlerinde ve Pull Request incelemelerinde net, doğrulanabilir bilgi paylaşmak.
-- Farklı deneyim düzeylerindeki katılımcılara karşı sabırlı ve empatik olmak.
+### Beklenen Davranışlar
 
-## Kabul Edilmeyen Davranışlar
+- Teknik eleştirileri kişilere değil koda, mimariye ve doğrulanabilir verilere yöneltmek.
+- Yapıcı geri bildirim sunmak ve yapıcı eleştiriyi nezaketle değerlendirmek.
+- Hata bildirimlerinde, incelemelerde ve tartışmalarda açık, dürüst ve kanıta dayalı bilgi paylaşmak.
+- Farklı deneyim düzeylerindeki katılımcılara karşı sabırlı, empatik ve destekleyici davranmak.
+- Hatalar için sorumluluk almak, etkilenenlerden özür dilemek ve deneyimden ders çıkarmak.
 
-- Hakaret, aşağılama, taciz, ayrımcılık veya kişisel saldırılar.
-- Başkalarının özel verilerini, kişisel PDF belgelerini veya API anahtarlarını izinsiz paylaşmak.
-- Yapıcı tartışmayı sabote eden trolling veya kasıtlı yanlış yönlendirme.
+### Kabul Edilmeyen Davranışlar
 
-## Kapsam
+- Hakaret, aşağılama, kişisel veya politik saldırılar, ayrımcılık ve her türlü taciz.
+- Cinsel içerikli dil veya imalar ile istenmeyen yakınlaşmalar.
+- Başkalarının özel verilerini, kişisel PDF belgelerini, ses kayıtlarını veya API anahtarlarını izinsiz yayımlamak (doxing / veri ifşası).
+- Trolling, kasıtlı yanlış yönlendirme veya yapıcı tartışmayı sabote eden davranışlar.
+- Profesyonel bir açık kaynak ortamında uygunsuz kabul edilebilecek diğer davranışlar.
 
-Bu kurallar GitHub deposu (Issues, Pull Requests, Discussions, Wiki) ve projeyi temsil eden tüm topluluk alanlarında geçerlidir.
+## 3. Kapsam
 
-## Bildirim ve Yaptırım Süreci
+Bu kurallar GitHub deposundaki tüm alanlarda (Issues, Pull Requests, Discussions, Wiki, commit/inceleme yorumları) ve bireyin projeyi veya topluluğu resmi olarak temsil ettiği diğer kamusal alanlarda geçerlidir.
 
-Kabul edilmeyen davranışlar proje sahibine özel olarak bildirilebilir (güvenlik dışı ihlaller için depo sahibi iletişim kanalı, güvenlik ihlalleri için `SECURITY.md` adımları izlenir). Proje yöneticileri tüm bildirimleri gizlilikle inceler ve şu kademeli yaptırımları uygulayabilir:
+## 4. Bildirim ve Gizlilik
 
-1. **Uyarı:** İhlalin neden uygunsuz olduğunu açıklayan özel yazılı uyarı.
-2. **Geçici Uzaklaştırma:** Tekrarlayan ihlallerde topluluk alanlarından geçici etkileşim kısıtlaması.
-3. **Kalıcı Yasaklama:** Ağır veya ısrarlı ihlallerde depodan kalıcı olarak uzaklaştırma.
+Kabul edilmeyen davranışlar, güvenlik dışı topluluk ihlalleri için proje bakım sorumlusuna özel olarak bildirilebilir (bu depoda şu an ayrı bir davranış kuralları e-posta adresi tanımlı değildir; güvenlik açığı veya gizli veri ifşası içeren durumlar için [`SECURITY.md`](SECURITY.md) adımları izlenir).
+
+Tüm bildirimler mümkün olan en kısa sürede, gizlilik ilkesiyle ve bildirimde bulunan kişinin güvenliği gözetilerek incelenir.
+
+## 5. Yaptırım Sorumluluğu ve Kademeli Yaptırımlar
+
+Proje yöneticileri, bu davranış kurallarına aykırı yorumları, commit'leri, Issue'ları, Wiki düzenlemelerini veya diğer katkıları kaldırma, düzenleme ya da reddetme hakkına ve sorumluluğuna sahiptir. İhlalin ciddiyetine göre şu kademeli yaptırımlar uygulanabilir:
+
+1. **Düzeltme (Correction):** Uygunsuz dil veya davranış durumunda ihlalin neden uygunsuz olduğunu açıklayan özel yazılı uyarı.
+2. **Uyarı (Warning):** Tekil ancak ciddi ihlal veya tekrarlayan davranışlarda resmi uyarı ve belirli süre etkileşim kısıtı.
+3. **Geçici Uzaklaştırma (Temporary Ban):** Süregelen veya ağır ihlallerde topluluk alanlarından belirli süreyle uzaklaştırma.
+4. **Kalıcı Uzaklaştırma (Permanent Ban):** Ağır, tekrarlayan veya zararlı ihlallerde projeden kalıcı olarak uzaklaştırma.
+
+## 6. Atıf
+
+Bu metin, [Contributor Covenant sürüm 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html) belgesinden uyarlanmıştır.

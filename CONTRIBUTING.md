@@ -23,8 +23,8 @@ Yeni bir özellik veya düzeltme eklerken ilgili sorumluluk alanına göre şu d
 | `PDFTakip/Models/` | Ayar, oturum, kelime belirteci (`WordToken`) ve kütüphane modelleri |
 | `PDFTakip/ViewModels/` | `ReaderViewModel` ve okuma akışı durum yönetimi |
 | `PDFTakip/Views/` | Okuyucu, Odak Modu, Kütüphane, Kelime Defteri ve Ayarlar ekranları |
-| `PDFTakipTests/` | Birim, eşleştirme ve dayanıklılık test paketleri |
-| `PDFTakipUITests/` | Arayüz otomasyon testleri |
+| `PDFTakipTests/` | 15 birim, eşleştirme ve dayanıklılık test paketi (108 `func test*` metodu) |
+| `PDFTakipUITests/` | 1 arayüz otomasyon test paketi (5 `func test*` metodu) |
 
 ## Geliştirme Ortamı Kurulumu (macOS)
 
@@ -50,10 +50,10 @@ swiftformat --lint PDFTakip
 
 - **Zorunlu CI Kalite Kapısı (`.github/workflows/build-ios.yml`):**
   - Uygulama kodunda (`PDFTakip/`) kesinlikle `try!` veya `as!` kullanmayın.
-  - Kaynak koda hiçbir API anahtarı veya gizli bilgi eklemeyin; tüm anahtarlar yalnızca `KeychainHelper` üzerinden yönetilir ve HTTP başlıklarıyla (`Authorization`, `X-Goog-Api-Key`, `Ocp-Apim-Subscription-Key`, `xi-api-key`) iletilir.
+  - Kaynak koda hiçbir API anahtarı veya gizli bilgi eklemeyin; tüm anahtarlar yalnızca `KeychainHelper` üzerinden yönetilir ve HTTP/WebSocket başlıklarıyla (`Authorization`, `X-Goog-Api-Key`, `x-goog-api-key`, `x-gladia-key`, `Ocp-Apim-Subscription-Key`, `xi-api-key`) iletilir.
   - `PDFTakip/Resources/Info.plist` dosyası `plutil -lint` kontrolünden hatasız geçmelidir.
 - **İmzalama ve Entitlements Notu:** Proje tek hedefli (`single-target`) ve ücretsiz Apple ID / Sideloadly ile imzalanabilir olacak şekilde tasarlanmıştır; gereksiz özel `*.entitlements` yetenekleri eklemeyin.
-- **Testler:** Her değişiklikten önce tüm birim test paketinin (`PDFTakipTests`) geçtiğini doğrulayın. Fiziksel iPhone gerektiren akustik, PiP ve uzun oturum testleri için `DEVICE_TEST_MATRIX.md` listesini referans alın.
+- **Testler:** Her değişiklikten önce tüm birim test paketinin (`PDFTakipTests` — 15 dosya / 108 metot) geçtiğini doğrulayın. Fiziksel iPhone gerektiren akustik, PiP ve uzun oturum testleri için [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md) listesini referans alın.
 
 ## Test Yazma Standardı
 
@@ -61,12 +61,24 @@ swiftformat --lint PDFTakip
 - `UserDefaults` kullanan testler benzersiz bir `UserDefaults(suiteName: "com.tlectio.tests.\(UUID().uuidString)")` ile izole edilmeli ve `defer` bloğunda temizlenmelidir.
 - Her yeni özellik veya hata düzeltmesi için `PDFTakipTests/` altında en az bir regresyon testi ekleyin.
 
+## Commit Mesajı Kuralları (Conventional Commits)
+
+Değişiklik geçmişini ve `CHANGELOG.md` bakımını kolaylaştırmak için [Conventional Commits](https://www.conventionalcommits.org/) biçimini kullanın:
+
+- `feat:` Yeni kullanıcı özelliği (ör. `feat(audio): add adaptive silence timeout`)
+- `fix:` Hata düzeltmesi (ör. `fix(ocr): prevent memory spike on 300+ page scans`)
+- `docs:` Yalnızca dokümantasyon değişiklikleri (ör. `docs: align PRIVACY.md with KeychainHelper`)
+- `test:` Test ekleme veya güncelleme (ör. `test(matcher): cover off-text recovery`)
+- `refactor:` Davranış değiştirmeyen kod iyileştirmesi
+- `ci:` GitHub Actions ve otomasyon güncellemeleri
+- `chore:` Bakım ve yapılandırma işleri
+
 ## Pull Request Süreci
 
-1. Depoyu fork'layın ve açıklayıcı bir dal (`branch`) açın (`feat/...` veya `fix/...`).
+1. Depoyu fork'layın ve açıklayıcı bir dal (`branch`) açın (`feat/...`, `fix/...` veya `docs/...`).
 2. Değişikliklerinizi küçük, odaklanmış commit'ler hâlinde tutun ve ilgili testleri ekleyin.
 3. `.github/PULL_REQUEST_TEMPLATE.md` kontrol listesini doldurarak PR açıklamasında neyin değiştiğini, nasıl doğrulandığını ve varsa fiziksel cihazda test edilmesi gereken noktaları belirtin.
-4. `**.md`, `LICENSE` ve `.gitignore` değişiklikleri `build-ios.yml` içinde `paths-ignore` ile dışarıda tutulduğu için yalnızca belge güncellemelerinde iOS derleme iş akışı otomatik tetiklenmez.
+4. `**.md`, `LICENSE` ve `.gitignore` değişiklikleri `build-ios.yml` içinde `paths-ignore` ile dışarıda tutulduğu için yalnızca belge güncellemelerinde iOS derleme iş akışı tetiklenmez; bunun yerine `.github/workflows/docs-check.yml` otomatik olarak çalışır.
 
 ## Yeni Bulut STT Motoru Ekleme Kontrol Listesi
 
@@ -78,10 +90,11 @@ Projeye yeni bir bulut konuşma tanıma sağlayıcısı eklerken şu 6 noktayı 
 - [ ] `PDFTakip/Audio/SpeechPipelineCoordinator.swift`: Motor başlatma, `isFinal` iletimi ve bağlantı kopmasında Apple Speech'e otomatik yedek geçiş.
 - [ ] `PDFTakip/Views/Settings/SettingsConnectionsAndBackupSubpages.swift`: Tek motorlu API anahtarı girişi ve kota/harcama göstergesi.
 - [ ] `PDFTakipTests/PartialGuardAndCloudSTTTests.swift`: Sağlayıcı meta veri, HTTPS URL ve kota hesaplama testleri.
+- [ ] `PRIVACY.md`: Yeni sağlayıcının veri türü, uç noktası, kimlik doğrulama başlığı ve gizlilik politikası bağlantısı.
 
 ## İlgili Belgeler
 
-- Mimari ve sürüm geçmişi: `README.md`, `CHANGELOG.md`
-- Fiziksel cihaz doğrulama kayıtları: `DEVICE_TEST_MATRIX.md`
-- Güvenlik bildirimi ve ilkeleri: `SECURITY.md`
-- Destek kanalları ve topluluk kuralları: `SUPPORT.md`, `CODE_OF_CONDUCT.md`
+- Mimari ve sürüm geçmişi: [`README.md`](README.md), [`CHANGELOG.md`](CHANGELOG.md)
+- Fiziksel cihaz doğrulama kayıtları: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)
+- Gizlilik ve güvenlik politikaları: [`PRIVACY.md`](PRIVACY.md), [`SECURITY.md`](SECURITY.md)
+- Destek merkezi ve topluluk kuralları: [`SUPPORT.md`](SUPPORT.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
