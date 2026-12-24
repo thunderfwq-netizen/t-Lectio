@@ -310,12 +310,22 @@ jobs:
           SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           data = json.load(sys.stdin).get("devices", {})
+          prefs = ["iPhone 16 Pro", "iPhone 16", "iPhone 15 Pro", "iPhone 15"]
           for rt, devs in sorted(data.items(), reverse=True):
               if "iOS" not in rt: continue
-              for d in devs:
-                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+              avail = [d for d in devs if d.get("isAvailable") and "iPhone" in d.get("name", "")]
+              for p in prefs:
+                  for d in avail:
+                      if d.get("name") == p:
+                          print(d["udid"])
+                          sys.exit(0)
+              for d in avail:
+                  if "SE" not in d.get("name", ""):
                       print(d["udid"])
                       sys.exit(0)
+              if avail:
+                  print(avail[0]["udid"])
+                  sys.exit(0)
           ')
           echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
           if [ -n "$SIM_UDID" ]; then
