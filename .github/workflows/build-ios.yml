@@ -35,7 +35,7 @@ on:
       runner:
         description: "macOS Runner (en hizli: macos-15 Apple Silicon)"
         type: choice
-        default: macos-15
+        default: macos-15-intel
         options:
           - macos-15
           - macos-15-intel
