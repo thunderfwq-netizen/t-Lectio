@@ -68,8 +68,13 @@ final class PDFTakipUITests: XCTestCase {
         }
         XCTAssertTrue(trigger.waitForExistence(timeout: 3), "Gizli HUD tetikleyicisi gorunmeli")
 
-        for _ in 0..<5 {
-            safeTap(trigger, timeout: 3)
+        if trigger.isHittable {
+            trigger.tap(withNumberOfTaps: 5, numberOfTouches: 1)
+        } else {
+            let coord = trigger.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            for _ in 0..<5 {
+                coord.tap()
+            }
         }
 
         let doneBtn = app.buttons["settingsDoneButton"]
@@ -79,10 +84,8 @@ final class PDFTakipUITests: XCTestCase {
             app.swipeDown()
         }
 
-        let hud = app.otherElements["stealthDiagnosticsHUD"]
-        XCTAssertTrue(
-            hud.waitForExistence(timeout: 4)
-                || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'MB'")).firstMatch.waitForExistence(timeout: 3)
-        )
+        let hud = app.descendants(matching: .any)["stealthDiagnosticsHUD"].firstMatch
+        let mbText = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'MB'")).firstMatch
+        XCTAssertTrue(hud.waitForExistence(timeout: 5) || mbText.waitForExistence(timeout: 3))
     }
 }
