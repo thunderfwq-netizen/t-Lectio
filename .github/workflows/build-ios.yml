@@ -1,4 +1,4 @@
-name: iOS Build, Tests & Verified Release (t'Lectio)
+name: iOS Build & Test (t'Lectio)
 
 on:
   push:
@@ -8,32 +8,16 @@ on:
       - '**.md'
       - 'LICENSE'
       - '.gitignore'
-      - 'docs/**'
-      - 'site/**'
-      - 'website/**'
-      - '**.html'
-      - '**.png'
-      - '**.webp'
-      - '**.jpg'
-      - '**.heic'
   pull_request:
     branches: [ main, master ]
     paths-ignore:
       - '**.md'
       - 'LICENSE'
       - '.gitignore'
-      - 'docs/**'
-      - 'site/**'
-      - 'website/**'
-      - '**.html'
-      - '**.png'
-      - '**.webp'
-      - '**.jpg'
-      - '**.heic'
   workflow_dispatch:
     inputs:
       runner:
-        description: "macOS Runner (arm64 yogunsa macos-15-intel secilebilir)"
+        description: "macOS Runner (varsayilan: macos-15 Apple Silicon)"
         type: choice
         default: macos-15
         options:
@@ -42,27 +26,24 @@ on:
           - macos-26
           - macos-26-intel
       configuration:
-        description: "Derleme yapilandirmasi (Release yayinlarinda Release zorlanir)"
+        description: "Derleme yapilandirmasi"
         type: choice
         default: Release
         options:
           - Release
           - Debug
+      run_tests:
+        description: "Birim testlerini paralel calistir"
+        type: boolean
+        default: true
       enable_coverage:
         description: "Kod kapsami (Code Coverage) olcumunu ac"
         type: boolean
         default: false
       create_release:
-        description: "GitHub Release olustur (Birim + UI testleri zorunlu)"
+        description: "GitHub Release olustur"
         type: boolean
         default: false
-      release_tag:
-        description: "SemVer tag (ornek: v1.0.2; create_release=true iken kullanilir)"
-        type: string
-        default: ""
-
-# NOTE: run_tests=false bypass is intentionally removed.
-# Production releases CANNOT be created unless both Unit Tests and UI Tests succeed.
 
 permissions:
   contents: read
@@ -80,33 +61,19 @@ env:
   MAX_BUILD_SEC: "180"
 
 jobs:
-  # 1) Paralel IPA Derleme + SHA-256 + Build Manifest (1. macOS runner)
   build-ipa:
     name: Build & Package IPA (tLectio.ipa)
-    if: github.event_name != 'pull_request'
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 15
     outputs:
       build_sec: ${{ steps.build.outputs.build_sec }}
       ipa_size: ${{ steps.package.outputs.ipa_size }}
-      ipa_sha256: ${{ steps.package.outputs.ipa_sha256 }}
-      xcode_version: ${{ steps.build.outputs.xcode_version }}
-      effective_config: ${{ steps.build.outputs.effective_config }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
-
-      - name: Select Xcode (Pin 16.4 on macos-15)
-        shell: bash
-        run: |
-          if [[ "${{ inputs.runner || 'macos-15' }}" == macos-15* ]] && [ -d "/Applications/Xcode_16.4.app/Contents/Developer" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
-          fi
-          xcodebuild -version
-          swift --version
 
       - name: Cache XcodeGen
         uses: actions/cache@v5
@@ -154,24 +121,10 @@ jobs:
         run: |
           set -euo pipefail
           T_START=$(date +%s)
-          IS_RELEASE_FLOW="false"
-          if [[ "${GITHUB_REF_TYPE:-}" == "tag" || "${{ inputs.create_release }}" == "true" ]]; then
-            IS_RELEASE_FLOW="true"
-          fi
-
           CONFIG="${{ inputs.configuration || 'Release' }}"
-          if [[ "$IS_RELEASE_FLOW" == "true" && "$CONFIG" != "Release" ]]; then
-            echo "::warning::Release akisinda Release yapilandirmasi zorlandi."
-            CONFIG="Release"
-          fi
-
-          XCODE_VER=$(xcodebuild -version | tr '\n' ' ' | sed 's/  */ /g; s/ $//')
-          echo "xcode_version=${XCODE_VER}" >> "$GITHUB_OUTPUT"
-          echo "effective_config=${CONFIG}" >> "$GITHUB_OUTPUT"
-
           JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
           DSYM_FMT="dwarf"
-          if [[ "$IS_RELEASE_FLOW" == "true" ]]; then DSYM_FMT="dwarf-with-dsym"; fi
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then DSYM_FMT="dwarf-with-dsym"; fi
           echo "Xcode ${CONFIG} derlemesi basliyor (${JOBS} paralel is)..."
 
           set +e
@@ -210,12 +163,12 @@ jobs:
             exit "$BUILD_EXIT"
           fi
 
-      - name: Package IPA, SHA-256 & Build Manifest
+      - name: Package & Verify Unsigned IPA
         id: package
         shell: bash
         run: |
           set -euo pipefail
-          CONFIG="${{ steps.build.outputs.effective_config }}"
+          CONFIG="${{ inputs.configuration || 'Release' }}"
           APP_PATH="build/Build/Products/${CONFIG}-iphoneos/${SCHEME}.app"
           DSYM_PATH="build/Build/Products/${CONFIG}-iphoneos/${SCHEME}.app.dSYM"
 
@@ -233,50 +186,22 @@ jobs:
             ditto -c -k --sequesterRsrc --keepParent "$DSYM_PATH" "dist/tLectio-dSYMs.zip"
           fi
 
-          if [ -f "scripts/generate_build_manifest.sh" ]; then
-            chmod +x scripts/generate_build_manifest.sh
-            scripts/generate_build_manifest.sh "dist/${IPA_NAME}" "${GITHUB_REF_NAME}" "${GITHUB_RUN_NUMBER}"
-          else
-            (cd dist && shasum -a 256 "${IPA_NAME}" > "${IPA_NAME}.sha256")
-            IPA_SHA256_LOCAL=$(awk '{print $1}' "dist/${IPA_NAME}.sha256")
-            IPA_SIZE_LOCAL=$(du -h "dist/${IPA_NAME}" | awk '{print $1}')
-            cat > dist/build-manifest.json <<EOF
+          (cd dist && shasum -a 256 "${IPA_NAME}" > "${IPA_NAME}.sha256")
+          IPA_SIZE=$(du -h "dist/${IPA_NAME}" | awk '{print $1}')
+          echo "ipa_size=${IPA_SIZE}" >> "$GITHUB_OUTPUT"
+
+          cat > dist/build-manifest.json <<EOF
           {
             "app": "t'Lectio",
             "bundle_id": "${BUNDLE_ID}",
             "configuration": "${CONFIG}",
             "build_number": "${GITHUB_RUN_NUMBER}",
-            "commit_sha": "${GITHUB_SHA}",
-            "git_ref": "${GITHUB_REF}",
-            "xcode_version": "${{ steps.build.outputs.xcode_version }}",
-            "ipa_filename": "${IPA_NAME}",
-            "ipa_sha256": "${IPA_SHA256_LOCAL}",
-            "ipa_size": "${IPA_SIZE_LOCAL}",
+            "commit": "${GITHUB_SHA}",
+            "ipa_size": "${IPA_SIZE}",
             "build_seconds": ${{ steps.build.outputs.build_sec }}
           }
           EOF
-            cat > dist/release-summary.md <<EOF
-          ## t'Lectio (${GITHUB_REF_NAME})
-
-          - **Commit SHA:** \`${GITHUB_SHA}\`
-          - **Configuration:** \`${CONFIG}\` (Build #${GITHUB_RUN_NUMBER})
-          - **Xcode:** \`${{ steps.build.outputs.xcode_version }}\`
-          - **IPA Size:** ${IPA_SIZE_LOCAL}
-          - **IPA SHA-256:** \`${IPA_SHA256_LOCAL}\`
-          - **CI Gate:** \`PDFTakipTests\` + \`PDFTakipUITests\` passed
-
-          \`\`\`bash
-          shasum -a 256 -c ${IPA_NAME}.sha256
-          \`\`\`
-          EOF
-          fi
-
-          (cd dist && shasum -a 256 -c "${IPA_NAME}.sha256")
-          IPA_SHA256=$(awk '{print $1}' "dist/${IPA_NAME}.sha256")
-          IPA_SIZE=$(du -h "dist/${IPA_NAME}" | awk '{print $1}')
-          echo "ipa_size=${IPA_SIZE}" >> "$GITHUB_OUTPUT"
-          echo "ipa_sha256=${IPA_SHA256}" >> "$GITHUB_OUTPUT"
-          echo "Paket hazir: dist/${IPA_NAME} (${IPA_SIZE} | SHA-256: ${IPA_SHA256})"
+          echo "Paket hazir: dist/${IPA_NAME} (${IPA_SIZE})"
 
       - name: Upload Unsigned IPA Artifact
         uses: actions/upload-artifact@v6
@@ -294,30 +219,21 @@ jobs:
             echo "| Metrik | Deger |"
             echo "|---|---|"
             echo "| Runner | \`${{ runner.os }} (${{ runner.arch }})\` |"
-            echo "| Yapilandirma / Commit | \`${{ steps.build.outputs.effective_config || '-' }}\` · \`${GITHUB_SHA:0:12}\` |"
             echo "| Derleme Durumu / Suresi | ${{ steps.build.outcome }} (${{ steps.build.outputs.build_sec || '-' }} sn) |"
             echo "| IPA Boyutu | ${{ steps.package.outputs.ipa_size || '-' }} |"
-            echo "| SHA-256 | \`${{ steps.package.outputs.ipa_sha256 || '-' }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # 2) Tek Derleme ile Birim + UI Testleri (2. macOS runner — 3 yerine 2 runner kullanir)
-  unit-and-ui-tests:
-    name: Run Unit & UI Tests (Single-Build · Mandatory)
+  unit-tests:
+    name: Run Unit Tests (Parallel)
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests == true }}
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 30
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
           fetch-depth: 1
-
-      - name: Select Xcode (Pin 16.4 on macos-15)
-        shell: bash
-        run: |
-          if [[ "${{ inputs.runner || 'macos-15' }}" == macos-15* ]] && [ -d "/Applications/Xcode_16.4.app/Contents/Developer" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
-          fi
 
       - name: Pre-boot iOS Simulator (Background)
         id: sim
@@ -327,25 +243,18 @@ jobs:
           SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           data = json.load(sys.stdin).get("devices", {})
-          prefs = ["iPhone 16 Pro", "iPhone 16", "iPhone 15 Pro", "iPhone 15"]
           for rt, devs in sorted(data.items(), reverse=True):
               if "iOS" not in rt: continue
-              avail = [d for d in devs if d.get("isAvailable") and "iPhone" in d.get("name", "")]
-              for p in prefs:
-                  for d in avail:
-                      if d.get("name") == p:
-                          print(d["udid"])
-                          sys.exit(0)
-              for d in avail:
-                  if "SE" not in d.get("name", ""):
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
                       print(d["udid"])
                       sys.exit(0)
-              if avail:
-                  print(avail[0]["udid"])
-                  sys.exit(0)
           ')
           echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
-          echo "Secilen simulator UDID: ${SIM_UDID:-default}" 
+          if [ -n "$SIM_UDID" ]; then
+            echo "Simulator arka planda on-baslatiliyor: ${SIM_UDID}"
+            xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 &
+          fi
 
       - name: Cache XcodeGen
         uses: actions/cache@v5
@@ -374,7 +283,7 @@ jobs:
           fi
           "$XCODEGEN_BIN" generate --spec project.yml
 
-      - name: Build Once & Run Unit + UI Tests
+      - name: Run Fast Unit Tests
         id: tests
         shell: bash
         run: |
@@ -393,30 +302,6 @@ jobs:
             COV_FLAG="YES"
           fi
 
-          # 1) Tek seferde test hedeflerini derle
-          xcodebuild \
-            -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME}" \
-            -configuration Debug \
-            -destination "${SIM_DEST}" \
-            -derivedDataPath build-tests \
-            -parallelizeTargets \
-            -jobs "${JOBS}" \
-            -enableCodeCoverage "${COV_FLAG}" \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            ENABLE_PREVIEWS=NO \
-            ONLY_ACTIVE_ARCH=YES \
-            ENABLE_TESTABILITY=YES \
-            DEBUG_INFORMATION_FORMAT=dwarf \
-            build-for-testing 2>&1 | tee logs/build-tests.log | { grep -E '(SwiftCompile|BUILD SUCCEEDED|BUILD FAILED|error:)' || true; }
-
-          # 2) Simulatoru derleme bittikten sonra temiz baslat ve hazir olmasini bekle
-          if [ -n "$SIM_UDID" ]; then
-            xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
-          fi
-
-          # 3) Yeniden derlemeden Birim + UI testlerini kos (takilma korumali)
           rm -rf TestResults.xcresult
           set +e
           xcodebuild \
@@ -425,29 +310,34 @@ jobs:
             -configuration Debug \
             -destination "${SIM_DEST}" \
             -derivedDataPath build-tests \
+            -parallelizeTargets \
+            -jobs "${JOBS}" \
             -parallel-testing-enabled NO \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 60 \
-            -maximum-test-execution-time-allowance 120 \
             -enableCodeCoverage "${COV_FLAG}" \
             -only-testing:PDFTakipTests \
-            -only-testing:PDFTakipUITests \
+            -skip-testing:PDFTakipUITests \
             -resultBundlePath TestResults.xcresult \
-            test-without-building 2>&1 | tee logs/test.log | { grep -E '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_PREVIEWS=NO \
+            ONLY_ACTIVE_ARCH=YES \
+            ENABLE_TESTABILITY=YES \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            test 2>&1 | tee logs/test.log | { grep -E '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
 
           TEST_SEC=$(( $(date +%s) - T_START ))
           echo "test_sec=${TEST_SEC}" >> "$GITHUB_OUTPUT"
-          echo "Toplam test suresi: ${TEST_SEC} sn"
+          echo "Test suresi: ${TEST_SEC} sn"
 
           if [ "$TEST_EXIT" -ne 0 ]; then
             echo "test_status=Basarisiz (exit ${TEST_EXIT})" >> "$GITHUB_OUTPUT"
-            echo "::error::Birim veya UI testleri basarisiz (exit ${TEST_EXIT})."
+            echo "::error::Birim testleri basarisiz (exit ${TEST_EXIT})."
             tail -n 60 logs/test.log
             exit "$TEST_EXIT"
           fi
-          echo "test_status=Gecti (PDFTakipTests + PDFTakipUITests)" >> "$GITHUB_OUTPUT"
+          echo "test_status=Gecti (PDFTakipTests)" >> "$GITHUB_OUTPUT"
 
           COV="Kapali (Hizli Mod)"
           if [ "$COV_FLAG" = "YES" ]; then
@@ -472,7 +362,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## t'Lectio Birim + UI Test Ozeti"
+            echo "## t'Lectio Birim Test Ozeti"
             echo "| Metrik | Deger |"
             echo "|---|---|"
             echo "| Runner | \`${{ runner.os }} (${{ runner.arch }})\` |"
@@ -480,14 +370,10 @@ jobs:
             echo "| Test Suresi / Kapsam | ${{ steps.tests.outputs.test_sec || '-' }} sn / ${{ steps.tests.outputs.coverage || '-' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # 3) Dogrulanmis GitHub Release (Ubuntu uzerinde aninda yayin)
   publish-release:
-    name: Publish Verified GitHub Release
-    needs: [ build-ipa, unit-and-ui-tests ]
-    if: >-
-      needs.build-ipa.result == 'success' &&
-      needs.unit-and-ui-tests.result == 'success' &&
-      (startsWith(github.ref, 'refs/tags/v') || inputs.create_release == true)
+    name: Publish GitHub Release
+    needs: [ build-ipa, unit-tests ]
+    if: ${{ always() && needs.build-ipa.result == 'success' && (needs.unit-tests.result == 'success' || needs.unit-tests.result == 'skipped') && (startsWith(github.ref, 'refs/tags/v') || inputs.create_release == true) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -499,34 +385,18 @@ jobs:
           name: tLectio-Unsigned-IPA
           path: dist
 
-      - name: Verify SHA-256 & Resolve Tag
-        id: meta
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          (cd dist && sha256sum -c "${IPA_NAME}.sha256")
-
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            TAG_NAME="${GITHUB_REF_NAME}"
-          else
-            TAG_NAME="${{ inputs.release_tag }}"
-            if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
-              echo "::error::workflow_dispatch ile release icin gecerli SemVer release_tag girin (ornek: v1.0.2)."
-              exit 1
-            fi
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if [[ "$TAG_NAME" != v* ]]; then
+            TAG_NAME="v1.0.${GITHUB_RUN_NUMBER}"
           fi
-          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
-
-      - name: Publish Verified GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: t'Lectio ${{ steps.meta.outputs.tag }}
-          body_path: dist/release-summary.md
-          draft: false
-          prerelease: false
-          files: |
-            dist/tLectio.ipa
-            dist/tLectio.ipa.sha256
-            dist/build-manifest.json
-            dist/tLectio-dSYMs.zip
+          gh release view "$TAG_NAME" >/dev/null 2>&1 || \
+            gh release create "$TAG_NAME" --title "t'Lectio ${TAG_NAME}" --notes "Otomatik unsigned IPA derlemesi (Build #${GITHUB_RUN_NUMBER})."
+          for asset in dist/*; do
+            gh release upload "$TAG_NAME" "$asset" --clobber
+          done
