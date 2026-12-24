@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "macOS Runner (varsayilan: macos-15 Apple Silicon)"
+        description: "macOS Runner (arm64 yogunsa macos-15-intel secilebilir)"
         type: choice
         default: macos-15
         options:
@@ -46,7 +46,7 @@ on:
         default: ""
 
 # NOTE: run_tests=false bypass is intentionally removed.
-# Production releases CANNOT be created unless build-ipa, unit-tests, and ui-tests all succeed.
+# Production releases CANNOT be created unless both Unit Tests and UI Tests succeed.
 
 permissions:
   contents: read
@@ -64,7 +64,7 @@ env:
   MAX_BUILD_SEC: "180"
 
 jobs:
-  # 1) Paralel IPA Derleme + SHA-256 + Build Manifest
+  # 1) Paralel IPA Derleme + SHA-256 + Build Manifest (1. macOS runner)
   build-ipa:
     name: Build & Package IPA (tLectio.ipa)
     runs-on: ${{ inputs.runner || 'macos-15' }}
@@ -283,11 +283,11 @@ jobs:
             echo "| SHA-256 | \`${{ steps.package.outputs.ipa_sha256 || '-' }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # 2) Paralel Birim Testleri (Zorunlu)
-  unit-tests:
-    name: Run Unit Tests (Parallel · Mandatory)
+  # 2) Tek Derleme ile Birim + UI Testleri (2. macOS runner — 3 yerine 2 runner kullanir)
+  unit-and-ui-tests:
+    name: Run Unit & UI Tests (Single-Build · Mandatory)
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -350,7 +350,7 @@ jobs:
           fi
           "$XCODEGEN_BIN" generate --spec project.yml
 
-      - name: Run Fast Unit Tests (PDFTakipTests)
+      - name: Build Once & Run Unit + UI Tests
         id: tests
         shell: bash
         run: |
@@ -369,8 +369,7 @@ jobs:
             COV_FLAG="YES"
           fi
 
-          rm -rf TestResults.xcresult
-          set +e
+          # 1) Tek seferde test hedeflerini derle
           xcodebuild \
             -project "${PROJECT_NAME}" \
             -scheme "${SCHEME}" \
@@ -379,31 +378,44 @@ jobs:
             -derivedDataPath build-tests \
             -parallelizeTargets \
             -jobs "${JOBS}" \
-            -parallel-testing-enabled NO \
             -enableCodeCoverage "${COV_FLAG}" \
-            -only-testing:PDFTakipTests \
-            -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             COMPILER_INDEX_STORE_ENABLE=NO \
             ENABLE_PREVIEWS=NO \
             ONLY_ACTIVE_ARCH=YES \
             ENABLE_TESTABILITY=YES \
             DEBUG_INFORMATION_FORMAT=dwarf \
-            test 2>&1 | tee logs/test.log | { grep -E '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
+            build-for-testing 2>&1 | tee logs/build-tests.log | { grep -E '(SwiftCompile|BUILD SUCCEEDED|BUILD FAILED|error:)' || true; }
+
+          # 2) Yeniden derlemeden Birim + UI testlerini kos
+          rm -rf TestResults.xcresult
+          set +e
+          xcodebuild \
+            -project "${PROJECT_NAME}" \
+            -scheme "${SCHEME}" \
+            -configuration Debug \
+            -destination "${SIM_DEST}" \
+            -derivedDataPath build-tests \
+            -parallel-testing-enabled NO \
+            -enableCodeCoverage "${COV_FLAG}" \
+            -only-testing:PDFTakipTests \
+            -only-testing:PDFTakipUITests \
+            -resultBundlePath TestResults.xcresult \
+            test-without-building 2>&1 | tee logs/test.log | { grep -E '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
 
           TEST_SEC=$(( $(date +%s) - T_START ))
           echo "test_sec=${TEST_SEC}" >> "$GITHUB_OUTPUT"
-          echo "Test suresi: ${TEST_SEC} sn"
+          echo "Toplam test suresi: ${TEST_SEC} sn"
 
           if [ "$TEST_EXIT" -ne 0 ]; then
             echo "test_status=Basarisiz (exit ${TEST_EXIT})" >> "$GITHUB_OUTPUT"
-            echo "::error::Birim testleri basarisiz (exit ${TEST_EXIT})."
+            echo "::error::Birim veya UI testleri basarisiz (exit ${TEST_EXIT})."
             tail -n 60 logs/test.log
             exit "$TEST_EXIT"
           fi
-          echo "test_status=Gecti (PDFTakipTests)" >> "$GITHUB_OUTPUT"
+          echo "test_status=Gecti (PDFTakipTests + PDFTakipUITests)" >> "$GITHUB_OUTPUT"
 
           COV="Kapali (Hizli Mod)"
           if [ "$COV_FLAG" = "YES" ]; then
@@ -428,7 +440,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## t'Lectio Birim Test Ozeti"
+            echo "## t'Lectio Birim + UI Test Ozeti"
             echo "| Metrik | Deger |"
             echo "|---|---|"
             echo "| Runner | \`${{ runner.os }} (${{ runner.arch }})\` |"
@@ -436,142 +448,13 @@ jobs:
             echo "| Test Suresi / Kapsam | ${{ steps.tests.outputs.test_sec || '-' }} sn / ${{ steps.tests.outputs.coverage || '-' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # 3) Paralel UI Testleri (Zorunlu — PR, Push & Release)
-  ui-tests:
-    name: Run UI Tests (Parallel · Mandatory)
-    runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 1
-
-      - name: Select Xcode (Pin 16.4 on macos-15)
-        shell: bash
-        run: |
-          if [[ "${{ inputs.runner || 'macos-15' }}" == macos-15* ]] && [ -d "/Applications/Xcode_16.4.app/Contents/Developer" ]; then
-            sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
-          fi
-
-      - name: Pre-boot iOS Simulator (Background)
-        id: sim
-        shell: bash
-        run: |
-          set -euo pipefail
-          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          data = json.load(sys.stdin).get("devices", {})
-          for rt, devs in sorted(data.items(), reverse=True):
-              if "iOS" not in rt: continue
-              for d in devs:
-                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
-                      print(d["udid"])
-                      sys.exit(0)
-          ')
-          echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
-          if [ -n "$SIM_UDID" ]; then
-            echo "UI Test Simulatoru on-baslatiliyor: ${SIM_UDID}"
-            xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 &
-          fi
-
-      - name: Cache XcodeGen
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/ci-tools/xcodegen-bundle
-          key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-
-      - name: Generate Xcode Project
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p logs ~/.cache/ci-tools
-          XCODEGEN_DIR="$HOME/.cache/ci-tools/xcodegen-bundle"
-          XCODEGEN_BIN=""
-          if [ -d "$XCODEGEN_DIR" ]; then
-            XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1 || true)
-          fi
-          if [ -z "$XCODEGEN_BIN" ] || [ ! -x "$XCODEGEN_BIN" ]; then
-            rm -rf "$XCODEGEN_DIR"
-            mkdir -p "$XCODEGEN_DIR"
-            (curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" -o /tmp/xcodegen.zip || curl --proto '=https' --tlsv1.2 -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.artifactbundle.zip -o /tmp/xcodegen.zip)
-            unzip -q -o /tmp/xcodegen.zip -d "$XCODEGEN_DIR"
-            rm -f /tmp/xcodegen.zip
-            XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1)
-            chmod +x "$XCODEGEN_BIN"
-          fi
-          "$XCODEGEN_BIN" generate --spec project.yml
-
-      - name: Run Fast UI Tests (PDFTakipUITests)
-        id: uitests
-        shell: bash
-        run: |
-          set -euo pipefail
-          T_START=$(date +%s)
-          JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
-          SIM_UDID="${{ steps.sim.outputs.udid }}"
-          if [ -n "$SIM_UDID" ]; then
-            SIM_DEST="platform=iOS Simulator,id=${SIM_UDID}"
-          else
-            SIM_DEST="platform=iOS Simulator,name=iPhone 16"
-          fi
-
-          rm -rf UITestResults.xcresult
-          set +e
-          xcodebuild \
-            -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME}" \
-            -configuration Debug \
-            -destination "${SIM_DEST}" \
-            -derivedDataPath build-ui-tests \
-            -parallelizeTargets \
-            -jobs "${JOBS}" \
-            -parallel-testing-enabled NO \
-            -only-testing:PDFTakipUITests \
-            -resultBundlePath UITestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            ENABLE_PREVIEWS=NO \
-            ONLY_ACTIVE_ARCH=YES \
-            DEBUG_INFORMATION_FORMAT=dwarf \
-            test 2>&1 | tee logs/ui-test.log | { grep -E '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
-          UI_EXIT=${PIPESTATUS[0]}
-          set -e
-
-          UI_SEC=$(( $(date +%s) - T_START ))
-          echo "ui_sec=${UI_SEC}" >> "$GITHUB_OUTPUT"
-          echo "UI test suresi: ${UI_SEC} sn"
-
-          if [ "$UI_EXIT" -ne 0 ]; then
-            echo "ui_status=Basarisiz (exit ${UI_EXIT})" >> "$GITHUB_OUTPUT"
-            echo "::error::UI testleri basarisiz (exit ${UI_EXIT})."
-            tail -n 60 logs/ui-test.log
-            exit "$UI_EXIT"
-          fi
-          echo "ui_status=Gecti (PDFTakipUITests)" >> "$GITHUB_OUTPUT"
-
-      - name: UI Test Summary
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo "## t'Lectio UI Test Ozeti"
-            echo "| Metrik | Deger |"
-            echo "|---|---|"
-            echo "| Runner | \`${{ runner.os }} (${{ runner.arch }})\` |"
-            echo "| UI Test Durumu | ${{ steps.uitests.outputs.ui_status || steps.uitests.outcome }} |"
-            echo "| Sure | ${{ steps.uitests.outputs.ui_sec || '-' }} sn |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  # 4) Dogrulanmis GitHub Release (Ubuntu uzerinde aninda yayin — tum 3 is basariliysa)
+  # 3) Dogrulanmis GitHub Release (Ubuntu uzerinde aninda yayin)
   publish-release:
     name: Publish Verified GitHub Release
-    needs: [ build-ipa, unit-tests, ui-tests ]
+    needs: [ build-ipa, unit-and-ui-tests ]
     if: >-
       needs.build-ipa.result == 'success' &&
-      needs.unit-tests.result == 'success' &&
-      needs.ui-tests.result == 'success' &&
+      needs.unit-and-ui-tests.result == 'success' &&
       (startsWith(github.ref, 'refs/tags/v') || inputs.create_release == true)
     runs-on: ubuntu-latest
     permissions:
