@@ -71,10 +71,32 @@ jobs:
       ipa_size: ${{ steps.package.outputs.ipa_size }}
 
     steps:
-      - name: Checkout
+      - name: Checkout (Full History for mtime)
         uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
+
+      - name: Restore Git Commit mtimes (Enable Real Incremental Cache Hits)
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import os, subprocess
+          out = subprocess.check_output(
+              ["git", "log", "--format=COMMIT:%ct", "--name-only"],
+              text=True,
+              errors="replace"
+          )
+          seen = set()
+          ts = None
+          for line in out.splitlines():
+              if line.startswith("COMMIT:"):
+                  ts = int(line[7:])
+              elif line and ts is not None and line not in seen:
+                  seen.add(line)
+                  if os.path.isfile(line):
+                      os.utime(line, (ts, ts))
+          print(f"Restored mtime for {len(seen)} tracked files.")
+          PY
 
       - name: Detect Xcode Version & Start Simulator Pre-boot
         id: envinfo
@@ -109,19 +131,23 @@ jobs:
           path: ~/.cache/ci-tools/xcodegen-bundle
           key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
 
-      - name: Cache Xcode SDK ModuleCache (Release & Tests)
+      - name: Cache Release DerivedData & ModuleCache (Incremental)
         uses: actions/cache@v5
         with:
           path: |
             build/ModuleCache.noindex
-            build-tests/ModuleCache.noindex
-          key: xcode-modcache-${{ runner.os }}-${{ runner.arch }}-${{ steps.envinfo.outputs.xcode_ver }}
+            build/Build/Intermediates.noindex
+          key: xcode-rel-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.envinfo.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift') }}
+          restore-keys: |
+            xcode-rel-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.envinfo.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-
 
-      - name: Cache Unit Test DerivedData (Incremental Debug)
+      - name: Cache Unit Test DerivedData & ModuleCache (Incremental)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests == true }}
         uses: actions/cache@v5
         with:
-          path: build-tests/Build/Intermediates.noindex
+          path: |
+            build-tests/ModuleCache.noindex
+            build-tests/Build/Intermediates.noindex
           key: xcode-test-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.envinfo.outputs.xcode_ver }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift', 'PDFTakipTests/**/*.swift') }}
           restore-keys: |
             xcode-test-dd-${{ runner.os }}-${{ runner.arch }}-${{ steps.envinfo.outputs.xcode_ver }}-
@@ -160,7 +186,7 @@ jobs:
           fi
           "$XCODEGEN_BIN" generate --spec project.yml
 
-      - name: Build iOS App (Fast Whole-Module Release)
+      - name: Build iOS App (Multi-Core Incremental + Cached)
         id: build
         shell: bash
         run: |
@@ -171,13 +197,11 @@ jobs:
           DSYM_FMT="dwarf"
           if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then DSYM_FMT="dwarf-with-dsym"; fi
 
-          COMP_MODE="wholemodule"
           OPT_LEVEL="-O"
           if [[ "$CONFIG" == "Debug" ]]; then
-            COMP_MODE="incremental"
             OPT_LEVEL="-Onone"
           fi
-          echo "Xcode ${CONFIG} derlemesi basliyor (${JOBS} cekirdek, ${COMP_MODE}, ${OPT_LEVEL})..."
+          echo "Xcode ${CONFIG} derlemesi basliyor (${JOBS} cekirdek, incremental, ${OPT_LEVEL})..."
 
           set +e
           xcodebuild \
@@ -196,7 +220,7 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             ENABLE_PREVIEWS=NO \
             ONLY_ACTIVE_ARCH=YES \
-            SWIFT_COMPILATION_MODE="${COMP_MODE}" \
+            SWIFT_COMPILATION_MODE=incremental \
             SWIFT_OPTIMIZATION_LEVEL="${OPT_LEVEL}" \
             CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             DEBUG_INFORMATION_FORMAT="${DSYM_FMT}" \
