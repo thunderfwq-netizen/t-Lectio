@@ -19,7 +19,7 @@ on:
       runner:
         description: "macOS Runner (arm64 yogunsa macos-15-intel secilebilir)"
         type: choice
-        default: macos-15
+        default: macos-15-intel
         options:
           - macos-15
           - macos-15-intel
