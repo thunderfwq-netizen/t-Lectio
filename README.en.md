@@ -1,10 +1,41 @@
+<div align="center">
+  <img alt="t'Lectio — Real-Time Voice-Guided PDF Tracking for iOS" src=".github/assets/hero-dark.png" width="100%">
+
+  <p>[<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](README.md) &nbsp;·&nbsp; **<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English** &nbsp;·&nbsp; [<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español](README.es.md)</p>
+
+  <p>
+[![iOS](https://img.shields.io/badge/iOS-18.0%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](https://developer.apple.com/ios/)
+[![Swift](https://img.shields.io/badge/Swift-6.1%20%C2%B7%20Xcode%2016.4-F05138?style=for-the-badge&logo=swift&logoColor=white)](https://swift.org)
+[![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20Vision%20OCR-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
+[![CI](https://img.shields.io/badge/CI-Unit%20%2B%20UI%20Tests-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
+  </p>
+</div>
+
 # t'Lectio
 
 **Track every spoken word on your PDF—in real time, right where it belongs.**
 
 t'Lectio is an open-source iOS app (Swift / SwiftUI) that highlights spoken words live on your PDF during lectures, seminars, and guided reading sessions.
 
-> **Languages:** [Türkçe](README.md) · English (`README.en.md`) · [Español](README.es.md)
+
+
+## App Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/01_Canli_PDF_Takibi.webp" alt="Live PDF Tracking" width="200"><br><sub><b>Live PDF Tracking</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/02_Odak_Modu_OLED.webp" alt="Focus Mode (OLED)" width="200"><br><sub><b>Focus Mode (OLED)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/03_Odak_Modu_Sepya.webp" alt="Focus Mode (Sepia)" width="200"><br><sub><b>Focus Mode (Sepia)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/04_Yapay_Zeka_Sozluk.webp" alt="AI Context Dictionary" width="200"><br><sub><b>AI Context Dictionary</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/05_PiP_3_Tema.webp" alt="PiP Mini Card (3 Themes)" width="200"><br><sub><b>PiP Mini Card (3 Themes)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/06_Akilli_Kutuphane.webp" alt="Smart Library" width="200"><br><sub><b>Smart Library</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/07_Kelime_Atlama.webp" alt="Instant Word Jump" width="200"><br><sub><b>Instant Word Jump</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/08_Buyuk_Amfi_Ayarlar.webp" alt="Lecture Hall & Settings" width="200"><br><sub><b>Lecture Hall & Settings</b></sub></td>
+  </tr>
+</table>
 
 ## System & Build Requirements
 - **Minimum iOS:** `iOS 18.0+` (current CI toolchain: `Xcode 16.4`, `Swift 6.1`, `iOS 18.5 SDK`)

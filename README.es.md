@@ -1,10 +1,41 @@
+<div align="center">
+  <img alt="t'Lectio — Seguimiento de PDF por voz en tiempo real para iOS" src=".github/assets/hero-dark.png" width="100%">
+
+  <p>[<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](README.md) &nbsp;·&nbsp; [<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English](README.en.md) &nbsp;·&nbsp; **<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español**</p>
+
+  <p>
+[![iOS](https://img.shields.io/badge/iOS-18.0%2B-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](https://developer.apple.com/ios/)
+[![Swift](https://img.shields.io/badge/Swift-6.1%20%C2%B7%20Xcode%2016.4-F05138?style=for-the-badge&logo=swift&logoColor=white)](https://swift.org)
+[![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20Vision%20OCR-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
+[![CI](https://img.shields.io/badge/CI-Unit%20%2B%20UI%20Tests-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
+  </p>
+</div>
+
 # t'Lectio
 
 **Sigue cada palabra en tu PDF al ritmo de la voz, en el lugar exacto.**
 
 t'Lectio es una aplicación iOS de código abierto (Swift / SwiftUI) que resalta en tiempo real las palabras habladas sobre tu PDF durante clases, seminarios y sesiones de lectura.
 
-> **Idiomas:** [Türkçe](README.md) · [English](README.en.md) · Español (`README.es.md`)
+
+
+## Capturas de pantalla
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/01_Canli_PDF_Takibi.webp" alt="Seguimiento PDF en vivo" width="200"><br><sub><b>Seguimiento PDF en vivo</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/02_Odak_Modu_OLED.webp" alt="Modo Enfoque (OLED)" width="200"><br><sub><b>Modo Enfoque (OLED)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/03_Odak_Modu_Sepya.webp" alt="Modo Enfoque (Sepia)" width="200"><br><sub><b>Modo Enfoque (Sepia)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/04_Yapay_Zeka_Sozluk.webp" alt="Diccionario IA contextual" width="200"><br><sub><b>Diccionario IA contextual</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/05_PiP_3_Tema.webp" alt="Mini tarjeta PiP (3 temas)" width="200"><br><sub><b>Mini tarjeta PiP (3 temas)</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/06_Akilli_Kutuphane.webp" alt="Biblioteca inteligente" width="200"><br><sub><b>Biblioteca inteligente</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/07_Kelime_Atlama.webp" alt="Salto instantáneo de palabra" width="200"><br><sub><b>Salto instantáneo de palabra</b></sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/08_Buyuk_Amfi_Ayarlar.webp" alt="Auditorio y ajustes" width="200"><br><sub><b>Auditorio y ajustes</b></sub></td>
+  </tr>
+</table>
 
 ## Requisitos de sistema y compilación
 - **iOS mínimo:** `iOS 18.0+` (entorno CI actual: `Xcode 16.4`, `Swift 6.1`, `iOS 18.5 SDK`)
