@@ -304,7 +304,7 @@ jobs:
   unit-and-ui-tests:
     name: Run Unit & UI Tests (Single-Build · Mandatory)
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -345,10 +345,7 @@ jobs:
                   sys.exit(0)
           ')
           echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
-          if [ -n "$SIM_UDID" ]; then
-            echo "Simulator arka planda on-baslatiliyor: ${SIM_UDID}"
-            xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 &
-          fi
+          echo "Secilen simulator UDID: ${SIM_UDID:-default}" 
 
       - name: Cache XcodeGen
         uses: actions/cache@v5
@@ -414,7 +411,12 @@ jobs:
             DEBUG_INFORMATION_FORMAT=dwarf \
             build-for-testing 2>&1 | tee logs/build-tests.log | { grep -E '(SwiftCompile|BUILD SUCCEEDED|BUILD FAILED|error:)' || true; }
 
-          # 2) Yeniden derlemeden Birim + UI testlerini kos
+          # 2) Simulatoru derleme bittikten sonra temiz baslat ve hazir olmasini bekle
+          if [ -n "$SIM_UDID" ]; then
+            xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
+          fi
+
+          # 3) Yeniden derlemeden Birim + UI testlerini kos (takilma korumali)
           rm -rf TestResults.xcresult
           set +e
           xcodebuild \
@@ -424,6 +426,9 @@ jobs:
             -destination "${SIM_DEST}" \
             -derivedDataPath build-tests \
             -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 \
+            -maximum-test-execution-time-allowance 120 \
             -enableCodeCoverage "${COV_FLAG}" \
             -only-testing:PDFTakipTests \
             -only-testing:PDFTakipUITests \
