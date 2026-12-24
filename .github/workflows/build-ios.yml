@@ -8,18 +8,34 @@ on:
       - '**.md'
       - 'LICENSE'
       - '.gitignore'
+      - 'docs/**'
+      - 'site/**'
+      - 'website/**'
+      - '**.html'
+      - '**.png'
+      - '**.webp'
+      - '**.jpg'
+      - '**.heic'
   pull_request:
     branches: [ main, master ]
     paths-ignore:
       - '**.md'
       - 'LICENSE'
       - '.gitignore'
+      - 'docs/**'
+      - 'site/**'
+      - 'website/**'
+      - '**.html'
+      - '**.png'
+      - '**.webp'
+      - '**.jpg'
+      - '**.heic'
   workflow_dispatch:
     inputs:
       runner:
         description: "macOS Runner (arm64 yogunsa macos-15-intel secilebilir)"
         type: choice
-        default: macos-15-intel
+        default: macos-15
         options:
           - macos-15
           - macos-15-intel
@@ -67,6 +83,7 @@ jobs:
   # 1) Paralel IPA Derleme + SHA-256 + Build Manifest (1. macOS runner)
   build-ipa:
     name: Build & Package IPA (tLectio.ipa)
+    if: github.event_name != 'pull_request'
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 15
     outputs:
