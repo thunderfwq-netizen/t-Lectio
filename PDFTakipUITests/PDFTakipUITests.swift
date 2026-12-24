@@ -10,15 +10,6 @@ final class PDFTakipUITests: XCTestCase {
         app.launch()
     }
 
-    private func safeTap(_ element: XCUIElement, timeout: TimeInterval = 5) {
-        XCTAssertTrue(element.waitForExistence(timeout: timeout))
-        if element.isHittable {
-            element.tap()
-        } else {
-            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
-    }
-
     func testAppLaunchAndEmptyStateVisible() {
         let title = app.staticTexts["emptyStateTitle"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Ilk acilis basligi gorunmeli")
@@ -28,7 +19,8 @@ final class PDFTakipUITests: XCTestCase {
 
     func testOpenAndDismissLibrarySheet() {
         let libraryButton = app.buttons["libraryButton"]
-        safeTap(libraryButton)
+        XCTAssertTrue(libraryButton.waitForExistence(timeout: 5))
+        libraryButton.tap()
 
         let navBar = app.navigationBars.firstMatch
         XCTAssertTrue(navBar.waitForExistence(timeout: 4))
@@ -37,7 +29,8 @@ final class PDFTakipUITests: XCTestCase {
 
     func testOpenLearningIntelligenceSheet() {
         let learningButton = app.buttons["learningButton"]
-        safeTap(learningButton)
+        XCTAssertTrue(learningButton.waitForExistence(timeout: 5))
+        learningButton.tap()
 
         let navBar = app.navigationBars.firstMatch
         XCTAssertTrue(navBar.waitForExistence(timeout: 4))
@@ -55,10 +48,12 @@ final class PDFTakipUITests: XCTestCase {
 
     func testOpenSettingsAndStealthHUDFiveTapToggle() {
         let menuButton = app.buttons["menuButton"]
-        safeTap(menuButton)
+        XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
+        menuButton.tap()
 
         let settingsItem = app.buttons["Ayarlar"]
-        safeTap(settingsItem, timeout: 4)
+        XCTAssertTrue(settingsItem.waitForExistence(timeout: 4))
+        settingsItem.tap()
 
         let trigger = app.staticTexts["stealthHUDTrigger"]
         var scrolls = 0
@@ -68,24 +63,18 @@ final class PDFTakipUITests: XCTestCase {
         }
         XCTAssertTrue(trigger.waitForExistence(timeout: 3), "Gizli HUD tetikleyicisi gorunmeli")
 
-        if trigger.isHittable {
-            trigger.tap(withNumberOfTaps: 5, numberOfTouches: 1)
-        } else {
-            let coord = trigger.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            for _ in 0..<5 {
-                coord.tap()
-            }
+        for _ in 0..<5 {
+            trigger.tap()
         }
 
         let doneBtn = app.buttons["settingsDoneButton"]
         if doneBtn.exists {
-            safeTap(doneBtn, timeout: 3)
+            doneBtn.tap()
         } else {
             app.swipeDown()
         }
 
-        let hud = app.descendants(matching: .any)["stealthDiagnosticsHUD"].firstMatch
-        let mbText = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'MB'")).firstMatch
-        XCTAssertTrue(hud.waitForExistence(timeout: 5) || mbText.waitForExistence(timeout: 3))
+        let hud = app.otherElements["stealthDiagnosticsHUD"]
+        XCTAssertTrue(hud.waitForExistence(timeout: 4) || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'MB'")).firstMatch.waitForExistence(timeout: 3))
     }
 }
