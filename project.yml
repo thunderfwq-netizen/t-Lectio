@@ -102,3 +102,16 @@ targets:
     scheme:
       testTargets:
         - PDFTakipUITests
+
+schemes:
+  PDFTakipUnitTests:
+    build:
+      targets:
+        PDFTakip: [testing]
+        PDFTakipTests: [testing]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - name: PDFTakipTests
+          parallelizable: false
