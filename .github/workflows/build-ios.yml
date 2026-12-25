@@ -53,9 +53,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: ios-ci-${{ github.workflow }}-${{ github.ref }}
+  group: ios-ci-${{ github.workflow }}-${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
   # Etiket (Release) surumleri asla otomatik iptal edilmez; dal/PR tekrarlari iptal edilir
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && github.event_name != 'workflow_dispatch' }}
 
 env:
   SCHEME: PDFTakip
@@ -70,14 +70,6 @@ env:
   MAX_IPA_BUILD_SEC: "180"
 
 jobs:
-  # =========================================================================
-  # TEK RUNNER BIRLESIK PIPELINE (GitHub Free macOS arm64 kuyrugunu sifirlar)
-  # 1) Preflight + Quality Gate + Tek seferlik Checkout & Cache Restore
-  # 2) Hafif iOS 18 Runtime Oncelikli Erken Simulator Pre-Boot (CPU ac birakmadan)
-  # 3) Fast-Fail Birim Testleri (build-for-testing -> -xctestrun test-without-building)
-  # 4) Release IPA Derleme + Paketleme + SHA-256 + Manifest
-  # 5) Guvenli Cache Save (Yalnizca main/tag push'larinda, 11b bug'i duzeltildi)
-  # =========================================================================
   ios-ci:
     name: iOS Test & Build IPA (Single macOS Runner)
     runs-on: ${{ inputs.runner || 'macos-15' }}
@@ -86,7 +78,7 @@ jobs:
       contents: read
     outputs:
       test_build_sec: ${{ steps.build_tests.outputs.build_sec }}
-      sim_boot_wait_sec: ${{ steps.run_tests.outputs.boot_wait_sec }}
+      sim_boot_wait_sec: ${{ steps.boot.outputs.boot_wait_sec }}
       test_exec_sec: ${{ steps.run_tests.outputs.exec_sec }}
       ipa_build_sec: ${{ steps.build_ipa.outputs.build_sec }}
       ipa_size: ${{ steps.package_ipa.outputs.ipa_size }}
@@ -95,20 +87,26 @@ jobs:
       - name: 1. Checkout Repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
-      - name: 2. Environment Telemetry, Single-Pass Git Mtimes & Preflight Gate
+      - name: 2. Environment Telemetry, Preflight Gate
         id: meta
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p logs dist ~/.cache/ci-tools
+          rm -rf logs dist build-tests build-ipa TestResults.xcresult
+          mkdir logs dist
+          swift --version
+          df -k . > logs/disk-before.txt
+          if [[ "${{ startsWith(github.ref, 'refs/tags/v') || inputs.create_release == true }}" == true && "${{ inputs.run_tests }}" == false ]]; then
+            echo "::error::Release requires tests"
+            exit 1
+          fi
 
           XCODE_VER=$(xcodebuild -version | tr '\n' '-' | tr ' ' '_' | sed 's/-$//')
           SDK_VER=$(xcrun --sdk iphonesimulator --show-sdk-version)
           JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 3)
-          # Simulator derleme sirasinda kapali tutuldugu icin (7 GB RAM swap onlemi) tum cekirdekler derlemeye verilir
           TEST_BUILD_JOBS="$JOBS"
           SHOULD_RUN_TESTS="true"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.run_tests }}" == "false" ]]; then
@@ -125,179 +123,60 @@ jobs:
 
           # Statik Kalite & Guvenlik Kapisi (Fail-Fast)
           plutil -lint PDFTakip/Resources/Info.plist
-          if grep -rnE '(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|dg_[A-Za-z0-9]{20,})' PDFTakip/; then
+          if grep -rlE '(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|dg_[A-Za-z0-9]{20,})' PDFTakip/; then
             echo "::error::Kaynak kodda sabit API anahtari tespit edildi."
             exit 1
+          else
+            [[ $? == 1 ]] || exit 2
           fi
-          if grep -rnE '\b(try!|as!)\b' PDFTakip/; then
+          if grep -rlE '(^|[^[:alnum:]_])(try!|as!)' PDFTakip/; then
             echo "::error::Uygulama kodunda guvensiz try! / as! tespit edildi."
             exit 1
+          else
+            [[ $? == 1 ]] || exit 2
           fi
           SWIFT_COUNT=$(find PDFTakip -name '*.swift' | wc -l | tr -d ' ')
           echo "Quality Gate OK: ${SWIFT_COUNT} Swift dosyasi temiz."
 
-          # Tek gecisli (O(N), ~0.1 sn) deterministik git mtime geri yukleme (Xcode DerivedData cache isabeti icin)
-          python3 - << 'PY'
-          import os, subprocess
-          tracked = set(
-              p.decode('utf-8', errors='surrogateescape')
-              for p in subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
-              if p
-          )
-          seen = set()
-          proc = subprocess.Popen(
-              ['git', 'log', '--format=::COMMIT::%ct', '--name-only', '-z'],
-              stdout=subprocess.PIPE
-          )
-          cur_ts = None
-          buf = b''
-          for chunk in iter(lambda: proc.stdout.read(65536), b''):
-              buf += chunk
-              parts = buf.split(b'\0')
-              buf = parts.pop()
-              for tok in parts:
-                  if not tok:
-                      continue
-                  if tok.startswith(b'\n::COMMIT::'):
-                      tok = tok[1:]
-                  if tok.startswith(b'::COMMIT::'):
-                      cur_ts = int(tok.split(b'::COMMIT::', 1)[1].strip())
-                      continue
-                  path = tok.lstrip(b'\n').decode('utf-8', errors='surrogateescape')
-                  if cur_ts is not None and path in tracked and path not in seen:
-                      seen.add(path)
-                      if os.path.isfile(path):
-                          os.utime(path, (cur_ts, cur_ts))
-                      if len(seen) == len(tracked):
-                          proc.terminate()
-                          break
-              if len(seen) == len(tracked):
-                  break
-          proc.wait()
-          print(f"Deterministik mtime geri yuklendi: {len(seen)}/{len(tracked)} dosya.")
-          PY
-
-      # ---------------------------------------------------------------------
-      # CACHE RESTORE (Guvenli: PR'lar dahil herkes yalnizca OKUR; zehirlenme riski sifir)
-      # ---------------------------------------------------------------------
       - name: 3a. Restore XcodeGen Cache
         id: cache_xcodegen
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: ~/.cache/ci-tools/xcodegen-bundle
-          key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/xg.zip
+          key: xg-${{ env.XCODEGEN_SHA256 }}-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
 
-      - name: 3b. Restore Unit-Test DerivedData Cache
-        id: cache_tests
-        if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - name: Verify archive and generate project
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          verify() { echo "$XCODEGEN_SHA256  xg.zip" | shasum -a 256 -c - ; }
+          if [[ ! -f xg.zip ]] || ! verify; then
+            rm -f xg.zip
+            curl --proto '=https' --proto-redir '=https' --connect-timeout 15 --max-time 90 --retry 2 -fsSL "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" -o xg.zip
+            verify
+          fi
+          dir=$(mktemp -d)
+          unzip -q xg.zip -d "$dir"
+          bin=$(find "$dir" -type f -name xcodegen -print -quit)
+          test -x "$bin"
+          cd "$GITHUB_WORKSPACE"
+          "$bin" generate --spec project.yml
+          test -d "$PROJECT_NAME"
+
+      - name: Save verified generator archive
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache_xcodegen.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: |
-            build-tests/Build/Intermediates.noindex
-            build-tests/ModuleCache.noindex
-          key: dd-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift', 'PDFTakipTests/**/*.swift') }}
-          restore-keys: |
-            dd-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-
+          path: ${{ runner.temp }}/xg.zip
+          key: xg-${{ env.XCODEGEN_SHA256 }}-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
 
-      - name: 3c. Restore IPA DerivedData Cache
-        id: cache_ipa
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: |
-            build-ipa/Build/Intermediates.noindex
-            build-ipa/ModuleCache.noindex
-          key: dd-ipa-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift') }}
-          restore-keys: |
-            dd-ipa-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-
-
-      # ---------------------------------------------------------------------
-      # FAZ A: FAST-FAIL BIRIM TESTLERI (7 GB RAM IZOLASYONLU)
-      # 1) XcodeGen -> 2) build-for-testing (Simulator KAPALI, tam RAM+CPU)
-      # 3) Hafif iOS 18 Simulator acilisi -> -xctestrun -> Aninda kapatma
-      # ---------------------------------------------------------------------
-      - name: 4. Install Pinned XcodeGen (SHA-256 Verified) & Generate Project
+      - name: Select available iPhone before building
+        id: device
+        if: steps.meta.outputs.should_run_tests == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          XCODEGEN_DIR="$HOME/.cache/ci-tools/xcodegen-bundle"
-          XCODEGEN_BIN=""
-          if [ -d "$XCODEGEN_DIR" ]; then
-            XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1 || true)
-          fi
-          if [ -z "$XCODEGEN_BIN" ] || [ ! -x "$XCODEGEN_BIN" ]; then
-            rm -rf "$XCODEGEN_DIR"
-            mkdir -p "$XCODEGEN_DIR"
-            curl --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 -fsSL \
-              "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" \
-              -o /tmp/xcodegen.zip
-            echo "${XCODEGEN_SHA256}  /tmp/xcodegen.zip" | shasum -a 256 -c -
-            unzip -q -o /tmp/xcodegen.zip -d "$XCODEGEN_DIR"
-            rm -f /tmp/xcodegen.zip
-            XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1)
-            chmod +x "$XCODEGEN_BIN"
-          fi
-          "$XCODEGEN_BIN" generate --spec project.yml
-
-      - name: 5. Build Unit Tests (build-for-testing, Simulator OFF for Zero RAM Swap)
-        id: build_tests
-        if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          T_START=$(date +%s)
-          JOBS="${{ steps.meta.outputs.jobs }}"
-
-          COV_FLAG="NO"
-          if [[ "${{ inputs.enable_coverage }}" == "true" || "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
-            COV_FLAG="YES"
-          fi
-
-          # Simulator acilmadan generic/platform=iOS Simulator hedefiyle derle: 7 GB RAM'in tamami SwiftCompile'a ayrilir
-          set +e
-          xcodebuild \
-            -project "${PROJECT_NAME}" \
-            -scheme "${UNIT_TEST_SCHEME}" \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build-tests \
-            -parallelizeTargets \
-            -jobs "${JOBS}" \
-            -enableCodeCoverage "${COV_FLAG}" \
-            -showBuildTimingSummary \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            ENABLE_PREVIEWS=NO \
-            ONLY_ACTIVE_ARCH=YES \
-            ARCHS="$(uname -m)" \
-            ENABLE_TESTABILITY=YES \
-            SWIFT_COMPILATION_MODE=singlefile \
-            SWIFT_OPTIMIZATION_LEVEL=-Onone \
-            DEBUG_INFORMATION_FORMAT=dwarf \
-            GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
-            VALIDATE_PRODUCT=NO \
-            build-for-testing 2>&1 | tee logs/build-tests.log | { grep -E --line-buffered '(SwiftCompile|Build Timing Summary|TEST BUILD SUCCEEDED|BUILD FAILED|error:)' || true; }
-          BUILD_EXIT=${PIPESTATUS[0]}
-          set -e
-
-          BUILD_SEC=$(( $(date +%s) - T_START ))
-          echo "build_sec=${BUILD_SEC}" >> "$GITHUB_OUTPUT"
-          echo "Birim testi derleme suresi: ${BUILD_SEC} sn (jobs=${JOBS}, Simulator kapali)"
-          if [ "$BUILD_SEC" -gt "$MAX_TEST_BUILD_SEC" ]; then
-            echo "::warning::Test derleme suresi esigi asti (${BUILD_SEC}s > ${MAX_TEST_BUILD_SEC}s)"
-          fi
-          if [ "$BUILD_EXIT" -ne 0 ]; then
-            echo "::error::Birim testi derlemesi basarisiz (exit ${BUILD_EXIT})."
-            grep -E "error:" logs/build-tests.log | tail -n 50 || true
-            exit "$BUILD_EXIT"
-          fi
-
-      - name: 6. Boot Lightweight Simulator (Prefer iOS 18) & Run Unit Tests (-xctestrun)
-        id: run_tests
-        if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          T_BOOT_START=$(date +%s)
           SDK_VER="${{ steps.meta.outputs.sdk_ver }}"
           SIM_INFO=$(xcrun simctl list devices available -j | SDK_VER="$SDK_VER" python3 -c '
           import json, os, sys
@@ -324,44 +203,89 @@ jobs:
           SIM_NAME="${SIM_REST%%|*}"
           SIM_RT="${SIM_REST#*|}"
 
+          [[ "$SIM_NAME" =~ ^[A-Za-z0-9.\ \(\)_+-]+$ && "$SIM_RT" =~ ^iOS-[0-9-]+$ ]] || { echo "::error::No valid iPhone"; exit 1; }
           echo "sim_name=${SIM_NAME}" >> "$GITHUB_OUTPUT"
           echo "sim_runtime=${SIM_RT}" >> "$GITHUB_OUTPUT"
 
-          if [ -n "$SIM_UDID" ]; then
-            echo "Hafif simulator secildi: ${SIM_NAME} (${SIM_RT}) [${SIM_UDID}]"
-            xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 || true
-            xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
-            SIM_DEST="platform=iOS Simulator,id=${SIM_UDID}"
-          else
-            SIM_DEST="platform=iOS Simulator,name=iPhone 16"
-          fi
-          BOOT_WAIT_SEC=$(( $(date +%s) - T_BOOT_START ))
-          echo "boot_wait_sec=${BOOT_WAIT_SEC}" >> "$GITHUB_OUTPUT"
-          echo "Simulator secim + boot suresi: ${BOOT_WAIT_SEC} sn"
+          [[ "$SIM_UDID" =~ ^[0-9A-Fa-f-]{36}$ ]] || { echo "::error::No available iPhone"; exit 1; }
+          echo "udid=$SIM_UDID" >> "$GITHUB_OUTPUT"
+
+      - name: 5. Build Unit Tests (build-for-testing, Debug)
+        id: build_tests
+        if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          T_START=$(date +%s)
+          JOBS="${{ steps.meta.outputs.jobs }}"
 
           COV_FLAG="NO"
           if [[ "${{ inputs.enable_coverage }}" == "true" || "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
             COV_FLAG="YES"
           fi
 
-          XCTESTRUN_FILE=$(find build-tests/Build/Products -maxdepth 1 -name '*.xctestrun' | head -n 1 || true)
+          set +e
+          /usr/bin/time -l xcodebuild \
+            -project "${PROJECT_NAME}" \
+            -scheme "${UNIT_TEST_SCHEME}" \
+            -configuration Debug \
+            -destination 'platform=iOS Simulator,id=${{ steps.device.outputs.udid }}' \
+            -derivedDataPath build-tests \
+            -parallelizeTargets \
+            -jobs "${JOBS}" \
+            -enableCodeCoverage "${COV_FLAG}" \
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ONLY_ACTIVE_ARCH=YES \
+            ENABLE_TESTABILITY=YES \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            build-for-testing 2>&1 | tee logs/build-tests.log
+          BUILD_EXIT=$?
+          set -e
+
+          BUILD_SEC=$(( $(date +%s) - T_START ))
+          echo "build_sec=${BUILD_SEC}" >> "$GITHUB_OUTPUT"
+          echo "Birim testi derleme suresi: ${BUILD_SEC} sn (jobs=${JOBS}, Simulator kapali)"
+          if [ "$BUILD_SEC" -gt "$MAX_TEST_BUILD_SEC" ]; then
+            echo "::warning::Test derleme suresi esigi asti (${BUILD_SEC}s > ${MAX_TEST_BUILD_SEC}s)"
+          fi
+          if [ "$BUILD_EXIT" -ne 0 ]; then
+            echo "::error::Birim testi derlemesi basarisiz (exit ${BUILD_EXIT})."
+            grep -E "error:" logs/build-tests.log | tail -n 50 || true
+            exit "$BUILD_EXIT"
+          fi
+
+
+      - name: Boot selected simulator
+        id: boot
+        timeout-minutes: 3
+        if: steps.meta.outputs.should_run_tests == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          /usr/bin/time -l xcrun simctl bootstatus "${{ steps.device.outputs.udid }}" -b 2>&1 | tee logs/boot.log
+          echo "boot_wait_sec=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit scheme without rebuilding
+        timeout-minutes: 8
+        id: run_tests
+        if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          SIM_DEST="platform=iOS Simulator,id=${{ steps.device.outputs.udid }}"
+          COV_FLAG="NO"
+          if [[ "${{ inputs.enable_coverage }}" == "true" || "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            COV_FLAG="YES"
+          fi
 
           T_TEST_START=$(date +%s)
           rm -rf TestResults.xcresult
           set +e
-          if [ -n "$XCTESTRUN_FILE" ]; then
-            echo "XCTestRun dosyasi ile dogrudan calistiriliyor: $(basename "$XCTESTRUN_FILE")"
-            xcodebuild \
-              -xctestrun "$XCTESTRUN_FILE" \
-              -destination "${SIM_DEST}" \
-              -parallel-testing-enabled NO \
-              -disable-concurrent-destination-testing \
-              -enableCodeCoverage "${COV_FLAG}" \
-              -only-testing:PDFTakipTests \
-              -resultBundlePath TestResults.xcresult \
-              test-without-building 2>&1 | tee logs/test.log | { grep -E --line-buffered '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
-          else
-            xcodebuild \
+            /usr/bin/time -l xcodebuild \
               -project "${PROJECT_NAME}" \
               -scheme "${UNIT_TEST_SCHEME}" \
               -configuration Debug \
@@ -372,52 +296,45 @@ jobs:
               -enableCodeCoverage "${COV_FLAG}" \
               -only-testing:PDFTakipTests \
               -resultBundlePath TestResults.xcresult \
-              test-without-building 2>&1 | tee logs/test.log | { grep -E --line-buffered '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
-          fi
-          TEST_EXIT=${PIPESTATUS[0]}
+              test-without-building 2>&1 | tee logs/test.log
+          TEST_EXIT=$?
           set -e
-
-          # Test biter bitmez simulatoru kapat: IPA derlemesi icin 7 GB RAM'i tamamen bosaltir
-          if [ -n "$SIM_UDID" ]; then
-            xcrun simctl shutdown "$SIM_UDID" >/dev/null 2>&1 || true
-          fi
-          xcrun simctl shutdown all >/dev/null 2>&1 || true
-
           EXEC_SEC=$(( $(date +%s) - T_TEST_START ))
-          echo "exec_sec=${EXEC_SEC}" >> "$GITHUB_OUTPUT"
-          echo "XCTest calistirma + host acilis suresi: ${EXEC_SEC} sn (Boot: ${BOOT_WAIT_SEC} sn)"
+          echo "exec_sec=$EXEC_SEC" >> "$GITHUB_OUTPUT"
+          if (( TEST_EXIT != 0 )); then exit "$TEST_EXIT"; fi
+          xcrun xcresulttool get test-results summary --path TestResults.xcresult > logs/summary.json
+          python3 - <<'CHECK'
+          import json,sys
+          d=json.load(open("logs/summary.json"))
+          print({k:d.get(k) for k in ("result","totalTestCount","passedTests","failedTests","skippedTests")})
+          if d["result"] != "Passed" or d["failedTests"] or d["passedTests"] < 1:
+              sys.exit("Invalid test result")
+          CHECK
+          if (( EXEC_SEC > MAX_TEST_EXEC_SEC )); then echo "::warning::Slow tests"; fi
 
-          if [ "$EXEC_SEC" -gt "$MAX_TEST_EXEC_SEC" ]; then
-            echo "::warning::Test calistirma suresi esigi asti (${EXEC_SEC}s > ${MAX_TEST_EXEC_SEC}s)"
-          fi
-          if [ "$TEST_EXIT" -ne 0 ]; then
-            echo "test_status=Basarisiz (exit ${TEST_EXIT})" >> "$GITHUB_OUTPUT"
-            echo "::error::Birim testleri basarisiz (exit ${TEST_EXIT})."
-            tail -n 60 logs/test.log
-            exit "$TEST_EXIT"
-          fi
-          echo "test_status=Gecti (PDFTakipTests)" >> "$GITHUB_OUTPUT"
 
           COV="Kapali (Hizli Mod)"
           if [ "$COV_FLAG" = "YES" ]; then
-            COV=$(xcrun xccov view --report --only-targets --json TestResults.xcresult 2>/dev/null | python3 -c '
-            import json, sys
-            try:
-                for t in json.load(sys.stdin):
-                    if t.get("name") == "PDFTakip.app":
-                        pct = t.get("lineCoverage", 0) * 100
-                        print(f"{pct:.1f}%")
-                        sys.exit(0)
-                print("N/A")
-            except Exception:
-                print("N/A")
-            ')
+            xcrun xccov view --report --json TestResults.xcresult > logs/coverage.json
+            COV=$(python3 - <<'PYTHON'
+          import json,sys
+          targets=json.load(open("logs/coverage.json"))["targets"]
+          app=next((x for x in targets if x["name"]=="PDFTakip.app"),None)
+          if not app or not app.get("executableLines"):
+              sys.exit("Missing app coverage")
+          print("{:.1%}".format(app["lineCoverage"]))
+          PYTHON
+            )
           fi
+          echo "test_status=Gecti (PDFTakipTests)" >> "$GITHUB_OUTPUT"
           echo "coverage=${COV}" >> "$GITHUB_OUTPUT"
 
-      # ---------------------------------------------------------------------
-      # FAZ B: RELEASE IPA DERLEME VE PAKETLEME (Testler gectikten sonra)
-      # ---------------------------------------------------------------------
+      - name: Stop selected simulator
+        if: always() && steps.device.outputs.udid != ''
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          xcrun simctl shutdown "${{ steps.device.outputs.udid }}" || echo "::warning::Simulator shutdown failed or already stopped"
       - name: 8. Build iOS App (IPA Target)
         id: build_ipa
         shell: bash
@@ -430,7 +347,7 @@ jobs:
           if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then DSYM_FMT="dwarf-with-dsym"; fi
 
           set +e
-          xcodebuild \
+          /usr/bin/time -l xcodebuild \
             -project "${PROJECT_NAME}" \
             -scheme "${SCHEME}" \
             -configuration "${CONFIG}" \
@@ -444,12 +361,10 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             COMPILER_INDEX_STORE_ENABLE=NO \
-            ENABLE_PREVIEWS=NO \
-            SWIFT_COMPILATION_MODE=incremental \
             CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             DEBUG_INFORMATION_FORMAT="${DSYM_FMT}" \
-            build 2>&1 | tee logs/build-ipa.log | { grep -E --line-buffered '(SwiftCompile|Build Timing Summary|BUILD SUCCEEDED|BUILD FAILED|error:|warning:)' || true; }
-          BUILD_EXIT=${PIPESTATUS[0]}
+            build 2>&1 | tee logs/build-ipa.log
+          BUILD_EXIT=$?
           set -e
 
           BUILD_SEC=$(( $(date +%s) - T_START ))
@@ -474,7 +389,7 @@ jobs:
           DSYM_PATH="build-ipa/Build/Products/${CONFIG}-iphoneos/PDFTakip.app.dSYM"
 
           test -d "$APP_PATH" || { echo "::error::PDFTakip.app bulunamadi."; exit 1; }
-          test -f "${APP_PATH}/PDFTakip" || { echo "::error::Ana binary eksik."; exit 1; }
+          test -x "${APP_PATH}/PDFTakip" || { echo "::error::Ana binary eksik."; exit 1; }
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${APP_PATH}/Info.plist")
           if [ "$BUNDLE_ID" != "$EXPECTED_BUNDLE_ID" ]; then
             echo "::error::Bundle ID uyusmuyor: ${BUNDLE_ID}"
@@ -487,11 +402,14 @@ jobs:
           zip -qry "dist/${IPA_NAME}" Payload
           rm -rf Payload
 
+          if [[ $GITHUB_REF_TYPE == tag ]]; then test -d "$DSYM_PATH"; fi
           if [ -d "$DSYM_PATH" ]; then
             ditto -c -k --sequesterRsrc --keepParent "$DSYM_PATH" "dist/tLectio-dSYMs.zip"
           fi
 
           (cd dist && shasum -a 256 "${IPA_NAME}" > "${IPA_NAME}.sha256")
+          unzip -tq "dist/$IPA_NAME"
+          (cd dist && shasum -a 256 -c "$IPA_NAME.sha256")
           IPA_SIZE=$(du -h "dist/${IPA_NAME}" | awk '{print $1}')
           echo "ipa_size=${IPA_SIZE}" >> "$GITHUB_OUTPUT"
 
@@ -503,68 +421,44 @@ jobs:
             "build_number": "${GITHUB_RUN_NUMBER}",
             "commit": "${GITHUB_SHA}",
             "ipa_size": "${IPA_SIZE}",
-            "simulator": "${{ steps.run_tests.outputs.sim_name || 'N/A' }} (${{ steps.run_tests.outputs.sim_runtime || 'N/A' }})",
+            "simulator": "${{ steps.device.outputs.sim_name || 'N/A' }} (${{ steps.device.outputs.sim_runtime || 'N/A' }})",
             "test_build_seconds": ${{ steps.build_tests.outputs.build_sec || 0 }},
-            "sim_boot_wait_seconds": ${{ steps.run_tests.outputs.boot_wait_sec || 0 }},
+            "sim_boot_wait_seconds": ${{ steps.boot.outputs.boot_wait_sec || 0 }},
             "test_exec_seconds": ${{ steps.run_tests.outputs.exec_sec || 0 }},
             "ipa_build_seconds": ${{ steps.build_ipa.outputs.build_sec || 0 }}
           }
           EOF
           echo "Paket hazir: dist/${IPA_NAME} (${IPA_SIZE})"
 
+          python3 -m json.tool dist/build-manifest.json >/dev/null
+
       - name: 10. Upload Unsigned IPA Artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: tLectio-Unsigned-IPA
+          if-no-files-found: error
+          compression-level: 0
           path: dist/
-          retention-days: 30
+          retention-days: 7
 
-      # ---------------------------------------------------------------------
-      # CACHE SAVE (Yalnizca main/tag push'larinda: PR cache poisoning engellenir)
-      # DUZELTME: push olayinda inputs.run_tests bos oldugu icin should_run_tests kullanilir
-      # ---------------------------------------------------------------------
-      - name: 11a. Save XcodeGen Cache (Main/Tag Only)
-        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.cache_xcodegen.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ~/.cache/ci-tools/xcodegen-bundle
-          key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
 
-      - name: 11b. Save Unit-Test DerivedData Cache (Main/Tag Only)
-        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.meta.outputs.should_run_tests == 'true' && steps.cache_tests.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: |
-            build-tests/Build/Intermediates.noindex
-            build-tests/ModuleCache.noindex
-          key: dd-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift', 'PDFTakipTests/**/*.swift') }}
+      - name: Measure disk usage
+        if: always()
+        run: |
+          mkdir -p logs
+          df -k . | tee logs/disk-after.txt
+          du -sk build-* dist TestResults.xcresult 2>/dev/null | tee logs/sizes.txt || echo "::warning::Partial disk sample"
 
-      - name: 11c. Save IPA DerivedData Cache (Main/Tag Only)
-        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.cache_ipa.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: |
-            build-ipa/Build/Intermediates.noindex
-            build-ipa/ModuleCache.noindex
-          key: dd-ipa-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift') }}
-
-      - name: 11d. Upload Failure Diagnostics (On Failure Only)
+      - name: Upload diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ci-failure-diagnostics-${{ github.run_number }}
+          name: ci-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             logs/
             TestResults.xcresult
-          retention-days: 7
+          retention-days: 2
           if-no-files-found: ignore
-
-      - name: 12. Guaranteed Simulator Cleanup
-        if: always()
-        shell: bash
-        run: |
-          xcrun simctl shutdown all >/dev/null 2>&1 || true
-
       - name: 13. Engineering Telemetry Summary
         if: always()
         shell: bash
@@ -576,13 +470,13 @@ jobs:
             echo "| --- | --- |"
             echo "| **Runner / Mimari** | \`${{ inputs.runner || 'macos-15' }}\` (\`${{ runner.arch }}\`) |"
             echo "| **Xcode / SDK** | \`${{ steps.meta.outputs.xcode_ver }}\` / iOS \`${{ steps.meta.outputs.sdk_ver }}\` |"
-            echo "| **Simulator** | \`${{ steps.run_tests.outputs.sim_name || 'N/A' }}\` (\`${{ steps.run_tests.outputs.sim_runtime || 'N/A' }}\`) |"
-            echo "| **Birim Testi Durumu** | ${{ steps.run_tests.outputs.test_status || 'Atlandi' }} |"
-            echo "| **Test Derleme (`build-for-testing`)** | **${{ steps.build_tests.outputs.build_sec || 0 }} sn** (Cache Hit: \`${{ steps.cache_tests.outputs.cache-hit || 'false' }}\`) |"
-            echo "| **Simulator Boot Bekleme (`bootstatus`)** | **${{ steps.run_tests.outputs.boot_wait_sec || 0 }} sn** |"
-            echo "| **XCTest Calistirma (`-xctestrun`)** | **${{ steps.run_tests.outputs.exec_sec || 0 }} sn** |"
+            echo "| **Simulator** | \`${{ steps.device.outputs.sim_name || 'N/A' }}\` (\`${{ steps.device.outputs.sim_runtime || 'N/A' }}\`) |"
+            echo "| **Birim Testi Durumu** | ${{ steps.run_tests.outputs.test_status || steps.run_tests.outcome }} |"
+            echo "| **Test Derleme (\`build-for-testing\`)** | **${{ steps.build_tests.outputs.build_sec || 0 }} sn** |"
+            echo "| **Simulator Boot Bekleme (\`bootstatus\`)** | **${{ steps.boot.outputs.boot_wait_sec || 0 }} sn** |"
+            echo "| **XCTest Calistirma (\`test-without-building\`)** | **${{ steps.run_tests.outputs.exec_sec || 0 }} sn** |"
             echo "| **Kod Kapsami** | ${{ steps.run_tests.outputs.coverage || 'Kapali' }} |"
-            echo "| **IPA Derleme (`${{ inputs.configuration || 'Release' }}`)** | **${{ steps.build_ipa.outputs.build_sec || 0 }} sn** (Cache Hit: \`${{ steps.cache_ipa.outputs.cache-hit || 'false' }}\`) |"
+            echo "| **IPA Derleme (\`${{ inputs.configuration || 'Release' }}\`)** | **${{ steps.build_ipa.outputs.build_sec || 0 }} sn** |"
             echo "| **IPA Boyutu** | **${{ steps.package_ipa.outputs.ipa_size || 'N/A' }}** |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -613,7 +507,21 @@ jobs:
           if [[ "${GITHUB_REF_TYPE:-}" != "tag" ]]; then
             TAG="build-${GITHUB_RUN_NUMBER}"
           fi
-          gh release create "$TAG" dist/* \
+          cd dist
+          test -s tLectio.ipa
+          test -s build-manifest.json
+          expected=$(awk 'NR==1 {print $1}' tLectio.ipa.sha256)
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(sha256sum tLectio.ipa | cut -d' ' -f1)" == "$expected" ]]
+          args=(--target "$GITHUB_SHA" --prerelease --latest=false)
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            args=(--verify-tag --prerelease --latest=false)
+            if [[ $GITHUB_EVENT_NAME == push && $TAG == v* ]]; then
+              args=(--verify-tag --latest)
+            fi
+          fi
+          assets=(tLectio.ipa tLectio.ipa.sha256 build-manifest.json)
+          if [[ -f tLectio-dSYMs.zip ]]; then assets+=(tLectio-dSYMs.zip); fi
+          gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" "${args[@]}" \
             --title "t'Lectio ${TAG}" \
-            --notes "Otomatik derlenen imzasiz iOS IPA paketi (${{ needs.ios-ci.outputs.ipa_size }}). Test Derleme: ${{ needs.ios-ci.outputs.test_build_sec }}s | Sim Boot: ${{ needs.ios-ci.outputs.sim_boot_wait_sec }}s | Test Calistirma: ${{ needs.ios-ci.outputs.test_exec_sec }}s | IPA Derleme: ${{ needs.ios-ci.outputs.ipa_build_sec }}s." \
-            --latest
+            --notes "Otomatik derlenen imzasiz iOS IPA paketi (${{ needs.ios-ci.outputs.ipa_size }}). Test Derleme: ${{ needs.ios-ci.outputs.test_build_sec }}s | Sim Boot: ${{ needs.ios-ci.outputs.sim_boot_wait_sec }}s | Test Calistirma: ${{ needs.ios-ci.outputs.test_exec_sec }}s | IPA Derleme: ${{ needs.ios-ci.outputs.ipa_build_sec }}s."
