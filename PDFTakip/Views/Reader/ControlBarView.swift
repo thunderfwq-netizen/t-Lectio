@@ -4,6 +4,7 @@ import UIKit
 /// PDF içeriğinin üzerinde süzülen, tek elle erişilebilen buzlu cam (.ultraThinMaterial) kontrol kapsülü.
 struct ControlBarView: View {
     @Environment(ReaderViewModel.self) private var viewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var useFlatChrome: Bool = false
     var flatChromeFill: Color = Color(uiColor: .secondarySystemBackground).opacity(0.95)
     let onOpenPageJump: () -> Void
@@ -23,7 +24,7 @@ struct ControlBarView: View {
             mainCapsuleView
         }
         .padding(.bottom, 8)
-        .animation(.easeInOut(duration: 0.2), value: shouldShowStatusPill)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: shouldShowStatusPill)
     }
 
     @ViewBuilder
@@ -65,7 +66,7 @@ struct ControlBarView: View {
                 .strokeBorder(Color.primary.opacity(useFlatChrome ? 0.14 : 0.08), lineWidth: useFlatChrome ? 0.6 : 0.5)
         )
         .padding(.horizontal, 16)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
     }
 
     private var mainCapsuleView: some View {
@@ -212,7 +213,7 @@ struct ControlBarView: View {
                 Capsule()
                     .fill(viewModel.audioInputLevel > 0.15 ? Color.green : Color.orange)
                     .frame(width: max(4, geo.size.width * CGFloat(viewModel.audioInputLevel)))
-                    .animation(.linear(duration: 0.08), value: viewModel.audioInputLevel)
+                    .animation(reduceMotion ? nil : .linear(duration: 0.08), value: viewModel.audioInputLevel)
             }
         }
         .frame(width: 24, height: 5)

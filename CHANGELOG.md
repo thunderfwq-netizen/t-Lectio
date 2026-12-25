@@ -4,6 +4,7 @@ Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelo
 
 ## [Unreleased]
 
+
 ### Added
 - Topluluk, gizlilik, destek ve dokümantasyon otomasyon dosyaları: `PRIVACY.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `.github/workflows/docs-check.yml`, `.github/ISSUE_TEMPLATE/` ve `.github/PULL_REQUEST_TEMPLATE.md`.
 - `README.en.md` ve `README.es.md` dosyalarına 5 gerçek uygulama ekran görüntüsü bölümü (`iPhone 15 · iOS 27.0`) eklendi.
@@ -14,6 +15,17 @@ Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelo
 - Üç dilli `README` dosyaları (`README.md`, `README.en.md`, `README.es.md`), `CONTRIBUTING.md`, `DEVICE_TEST_MATRIX.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` ve `project.yml` (`MARKETING_VERSION: 1.0.1`) teknik olarak eşitlendi; yinelenen küçük harfli belge kopyaları temizlendi.
 - `.github/workflows/docs-check.yml` iş akışı `.github/assets/**` tetikleyicisi, dahili `#anchor` denetimi, 3 dilli README yapı eşitliği ve Changelog bağlantı kontrolü ile genişletildi.
 - **Etiket Standardı Notu:** `1.0.0` ve `1.0.1` etiketleri `v` öneki olmadan yayımlanmıştır; `.github/workflows/build-ios.yml` (`tags: ['v*']`) ile uyum için sonraki sürümlerde `v1.0.2` biçimi kullanılacaktır.
+
+## [1.0.2] - 2026-12-25 (Sürüm adayı)
+
+### Fixed
+- Bulut STT bağlantı testi artık gerçek WebSocket/HTTP yanıtını ölçer; mikrofon verisi göndermez ve tam canlı tanıma doğrulaması iddiasında bulunmaz.
+- Google/Azure tamponu dolduğunda sessiz veri kırpma yerine görünür bağlantı hatası ve Apple yedeği; eski HTTP yanıtları oturum kimliğiyle filtrelenir. Parçalı HTTP akışı sürekli streaming değildir.
+- Ayarlar, geçmiş, ilerleme, kelime defteri ve öğrenme telemetrisi aynı geri yükleme işleminde yazılır; bilinmeyen yedek sürümü reddedilir.
+- PDF küçük resim işçisinde ayrı PDFDocument açılır; yakınlaştırma dokunma hedefleri büyütüldü, okuyucu animasyonlarında Reduce Motion desteği ve erişilebilir tanılama anahtarı eklendi.
+- Sürüm ve GitHub Release etiketi eşitlendi; CI birim ve arayüz test sonuçlarını saklar. Yalnızca cihaz içi Apple STT tercihi buluta düşmeyi ve otomatik model indirmeyi engeller.
+
+
 
 ## [1.0.1] - 2026-12-21 (Ön Sürüm)
 
@@ -40,6 +52,7 @@ Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelo
 ### Added
 - İlk ön sürüm: iOS 18.0+ PDFKit canlı kelime takibi, Apple konuşma tanıma, Deepgram WebSocket akışı, cihaz içi Vision OCR koordinat haritalama, Picture-in-Picture küçük kartı, sıra/isim uyarıları ve Gemini destekli kelime anlamlandırma (13 birim test paketi + UI testleri).
 
-[Unreleased]: https://github.com/thunderfwq-netizen/t-Lectio/compare/1.0.1...HEAD
+[Unreleased]: https://github.com/thunderfwq-netizen/t-Lectio/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/thunderfwq-netizen/t-Lectio/compare/1.0.1...v1.0.2
 [1.0.1]: https://github.com/thunderfwq-netizen/t-Lectio/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/thunderfwq-netizen/t-Lectio/releases/tag/1.0.0

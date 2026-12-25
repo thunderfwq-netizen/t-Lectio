@@ -209,7 +209,7 @@ t-Lectio/
 │   ├── ViewModels/                  # ReaderViewModel and modular extensions
 │   ├── Views/                       # Reader, Focus Mode, Library, Word Book, Settings
 │   └── Resources/                   # Info.plist & PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # 15 unit test suites (108 func test* methods)
+├── PDFTakipTests/                   # 15 unit test suites (110 func test* methods)
 └── PDFTakipUITests/                 # 1 UI automation test suite (5 func test* methods)
 ```
 
@@ -261,7 +261,7 @@ Go to the redesigned **Settings → Services & API** screen within the app:
 ## 🧪 Testing and Quality Assurance
 
 <details>
-<summary><b>✅ 15 Unit Test Suites (108 Test Methods) + UI Tests (5 Methods)</b></summary>
+<summary><b>✅ 15 Unit Test Suites (110 Test Methods) + UI Tests (5 Methods)</b></summary>
 <br/>
 
 | Category | Test Suites |
@@ -294,7 +294,7 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-CI runs the `PDFTakipTests` unit test suite (15 files / 108 methods) and mandatory quality gates (`try!`/`as!`, basic regex secret check, `plutil -lint`) on non-doc code pushes/PRs (`PDFTakipUITests` runs locally in Simulator). `.swiftformat` and `.swiftlint.yml` configs are provided for local developer checks (not currently automated in CI); static security scanning runs via `codeql.yml` weekly (Sunday 03:00 UTC) and on manual dispatch.
+CI runs the `PDFTakipTests` unit test suite (15 files / 110 methods) and mandatory quality gates (`try!`/`as!`, basic regex secret check, `plutil -lint`) on non-doc code pushes/PRs (`PDFTakipUITests` runs locally in Simulator). `.swiftformat` and `.swiftlint.yml` configs are provided for local developer checks (not currently automated in CI); static security scanning runs via `codeql.yml` weekly (Sunday 03:00 UTC) and on manual dispatch.
 
 ---
 
