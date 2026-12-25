@@ -290,14 +290,12 @@ private final class PDFPageThumbnailCache: @unchecked Sendable {
         pageIndex: Int,
         displayScale: CGFloat
     ) async -> UIImage? {
-        let key = "\(documentID)_\(pageIndex)_\(displayScale)"
-        if let cached = cache.object(forKey: key as NSString) {
+        let key = "\(documentID)_\(pageIndex)" as NSString
+        if let cached = cache.object(forKey: key) {
             return cached
         }
         if Task.isCancelled { return nil }
 
-        // Yeni PDFDocument render kuyruğunda açılır; UI nesnesi iş parçacıkları arasında taşınmaz.
-        guard let documentURL = pdfDocument.documentURL else { return nil }
         let safeScale = min(max(displayScale, 1.0), 2.0)
         let box = ThumbnailTaskBox()
 
@@ -310,12 +308,12 @@ private final class PDFPageThumbnailCache: @unchecked Sendable {
                         box?.resumeOnce(with: nil)
                         return
                     }
-                    if let cached = self.cache.object(forKey: key as NSString) {
+                    if let cached = self.cache.object(forKey: key) {
                         box.resumeOnce(with: cached)
                         return
                     }
                     let rendered: UIImage? = autoreleasepool {
-                        guard !box.operation.isCancelled, let document = PDFDocument(url: documentURL), let page = document.page(at: pageIndex) else {
+                        guard !box.operation.isCancelled, let page = pdfDocument.page(at: pageIndex) else {
                             return nil
                         }
                         return Self.renderStandardRGBThumbnail(
@@ -329,7 +327,7 @@ private final class PDFPageThumbnailCache: @unchecked Sendable {
                         return
                     }
                     if let rendered, Self.hasMemoryHeadroomForCaching() {
-                        self.cache.setObject(rendered, forKey: key as NSString, cost: Self.imageMemoryCost(rendered))
+                        self.cache.setObject(rendered, forKey: key, cost: Self.imageMemoryCost(rendered))
                     }
                     box.resumeOnce(with: rendered)
                 }

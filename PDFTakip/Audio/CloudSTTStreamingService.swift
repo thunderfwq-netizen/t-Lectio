@@ -22,8 +22,6 @@ final class CloudSTTStreamingService {
     private var pendingPCMBuffer = Data()
     private var chunkFlushTimer: DispatchSourceTimer?
     private var inFlightChunkRequest: Bool = false
-    private var generation: UInt64 = 0
-    private static let maxPendingPCMBytes = 16000 * 2 * 12
 
     private var onTranscript: ((String, Bool) -> Void)?
     private var onStatusChange: ((String) -> Void)?
@@ -85,7 +83,6 @@ final class CloudSTTStreamingService {
 
     func stop() {
         stateLock.lock()
-        generation &+= 1
         isRunning = false
         isSocketReady = false
         pendingPCMBuffer.removeAll(keepingCapacity: false)
@@ -108,13 +105,10 @@ final class CloudSTTStreamingService {
     }
 
     func sendAudioBuffer(_ buffer: AVAudioPCMBuffer, inputFormat: AVAudioFormat) {
-        stateLock.lock()
-        let expectedGeneration = generation
-        stateLock.unlock()
         audioQueue.async { [weak self] in
             guard let self else { return }
             self.stateLock.lock()
-            let running = self.isRunning && self.generation == expectedGeneration
+            let running = self.isRunning
             let engine = self.activeEngine
             let ready = self.isSocketReady
             self.stateLock.unlock()
@@ -127,17 +121,12 @@ final class CloudSTTStreamingService {
             switch engine {
             case .googleCloudSTT, .azureSpeech:
                 self.stateLock.lock()
-                guard self.generation == expectedGeneration, self.isRunning else {
-                    self.stateLock.unlock()
-                    return
-                }
-                // Veri sessizce atılmaz; ağ yetişemediğinde görünür hata ve Apple yedeği.
-                guard self.pendingPCMBuffer.count + pcmData.count <= Self.maxPendingPCMBytes else {
-                    self.stateLock.unlock()
-                    self.handleDisconnect("Ses tamponu doldu; ağ gecikmesi nedeniyle bulut akışı kesildi.", generation: expectedGeneration)
-                    return
-                }
                 self.pendingPCMBuffer.append(pcmData)
+                // En fazla ~6 saniyelik tampon tut (bellek koruması)
+                let maxBytes = Int(Self.targetSampleRate) * 2 * 6
+                if self.pendingPCMBuffer.count > maxBytes {
+                    self.pendingPCMBuffer.removeFirst(self.pendingPCMBuffer.count - maxBytes)
+                }
                 self.stateLock.unlock()
 
             case .elevenLabsScribe:
@@ -150,16 +139,12 @@ final class CloudSTTStreamingService {
                 ]
                 if let jsonData = try? JSONSerialization.data(withJSONObject: payload),
                    let jsonStr = String(data: jsonData, encoding: .utf8) {
-                    ws.send(.string(jsonStr)) { [weak self] error in
-                        if error != nil { self?.handleDisconnect("Bulut ses gönderimi başarısız.", generation: expectedGeneration) }
-                    }
+                    ws.send(.string(jsonStr)) { _ in }
                 }
 
             case .speechmatics, .assemblyAI, .gladia:
                 guard ready, let ws = self.webSocketTask else { return }
-                ws.send(.data(pcmData)) { [weak self] error in
-                    if error != nil { self?.handleDisconnect("Bulut ses gönderimi başarısız.", generation: expectedGeneration) }
-                }
+                ws.send(.data(pcmData)) { _ in }
 
             case .appleAnalyzer, .appleSpeech, .deepgramCloud:
                 break
@@ -340,7 +325,6 @@ final class CloudSTTStreamingService {
         let apiKey = activeAPIKey
         let region = activeRegion
         let language = activeLanguage
-        let expectedGeneration = generation
         stateLock.unlock()
 
         guard let session = urlSession else {
@@ -352,9 +336,9 @@ final class CloudSTTStreamingService {
 
         switch engine {
         case .googleCloudSTT:
-            sendGoogleCloudChunk(session: session, pcm: pcmChunk, apiKey: apiKey, language: language, generation: expectedGeneration)
+            sendGoogleCloudChunk(session: session, pcm: pcmChunk, apiKey: apiKey, language: language)
         case .azureSpeech:
-            sendAzureSpeechChunk(session: session, pcm: pcmChunk, apiKey: apiKey, region: region, language: language, generation: expectedGeneration)
+            sendAzureSpeechChunk(session: session, pcm: pcmChunk, apiKey: apiKey, region: region, language: language)
         default:
             stateLock.lock()
             inFlightChunkRequest = false
@@ -362,9 +346,9 @@ final class CloudSTTStreamingService {
         }
     }
 
-    private func sendGoogleCloudChunk(session: URLSession, pcm: Data, apiKey: String, language: SpeechLanguage, generation: UInt64) {
+    private func sendGoogleCloudChunk(session: URLSession, pcm: Data, apiKey: String, language: SpeechLanguage) {
         guard let url = URL(string: "https://speech.googleapis.com/v1/speech:recognize") else {
-            finishChunkRequest(generation: generation)
+            finishChunkRequest()
             return
         }
         var request = URLRequest(url: url)
@@ -376,7 +360,7 @@ final class CloudSTTStreamingService {
             "config": [
                 "encoding": "LINEAR16",
                 "sampleRateHertz": Int(Self.targetSampleRate),
-                "languageCode": language.rawValue.replacingOccurrences(of: "_", with: "-")
+                "languageCode": language.rawValue
             ],
             "audio": [
                 "content": pcm.base64EncodedString()
@@ -386,14 +370,13 @@ final class CloudSTTStreamingService {
 
         session.dataTask(with: request) { [weak self] data, response, error in
             guard let self else { return }
-            guard self.isCurrent(generation) else { return }
-            defer { self.finishChunkRequest(generation: generation) }
-            if error != nil {
-                self.handleDisconnect("Google Cloud STT isteği başarısız.", generation: generation)
+            defer { self.finishChunkRequest() }
+            if let error {
+                self.handleDisconnect("Google Cloud STT hatası: \(error.localizedDescription)")
                 return
             }
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                self.handleDisconnect(Self.friendlyHTTPError(provider: "Google Cloud STT", statusCode: http.statusCode), generation: generation)
+                self.handleDisconnect(Self.friendlyHTTPError(provider: "Google Cloud STT", statusCode: http.statusCode))
                 return
             }
             guard let data,
@@ -412,12 +395,10 @@ final class CloudSTTStreamingService {
         }.resume()
     }
 
-    private func sendAzureSpeechChunk(session: URLSession, pcm: Data, apiKey: String, region: String, language: SpeechLanguage, generation: UInt64) {
+    private func sendAzureSpeechChunk(session: URLSession, pcm: Data, apiKey: String, region: String, language: SpeechLanguage) {
         let langTag = language.rawValue.replacingOccurrences(of: "_", with: "-")
-        guard !region.isEmpty, region.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
-              let url = URL(string: "https://\(region).stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=\(langTag)") else {
-            finishChunkRequest(generation: generation)
-            handleDisconnect("Azure bölgesi geçersiz.", generation: generation)
+        guard let url = URL(string: "https://\(region).stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=\(langTag)") else {
+            finishChunkRequest()
             return
         }
         var request = URLRequest(url: url)
@@ -428,14 +409,13 @@ final class CloudSTTStreamingService {
 
         session.dataTask(with: request) { [weak self] data, response, error in
             guard let self else { return }
-            guard self.isCurrent(generation) else { return }
-            defer { self.finishChunkRequest(generation: generation) }
-            if error != nil {
-                self.handleDisconnect("Azure AI Speech isteği başarısız.", generation: generation)
+            defer { self.finishChunkRequest() }
+            if let error {
+                self.handleDisconnect("Azure AI Speech hatası: \(error.localizedDescription)")
                 return
             }
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                self.handleDisconnect(Self.friendlyHTTPError(provider: "Azure AI Speech", statusCode: http.statusCode), generation: generation)
+                self.handleDisconnect(Self.friendlyHTTPError(provider: "Azure AI Speech", statusCode: http.statusCode))
                 return
             }
             guard let data,
@@ -450,9 +430,9 @@ final class CloudSTTStreamingService {
         }.resume()
     }
 
-    private func finishChunkRequest(generation: UInt64) {
+    private func finishChunkRequest() {
         stateLock.lock()
-        if self.generation == generation { inFlightChunkRequest = false }
+        inFlightChunkRequest = false
         stateLock.unlock()
     }
 
@@ -550,18 +530,8 @@ final class CloudSTTStreamingService {
         }
     }
 
-    private func isCurrent(_ expected: UInt64) -> Bool {
+    private func handleDisconnect(_ reason: String) {
         stateLock.lock()
-        defer { stateLock.unlock() }
-        return isRunning && generation == expected
-    }
-
-    private func handleDisconnect(_ reason: String, generation expected: UInt64? = nil) {
-        stateLock.lock()
-        if let expected, generation != expected {
-            stateLock.unlock()
-            return
-        }
         let wasRunning = isRunning
         isRunning = false
         isSocketReady = false

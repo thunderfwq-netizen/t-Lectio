@@ -87,12 +87,8 @@ struct AudioAndAccessibilitySettingsSubpage: View {
 
                 if draftSettings.sttEngine == .appleSpeech || draftSettings.sttEngine == .appleAnalyzer {
                     Toggle(isOn: $draftSettings.preferOnDeviceRecognition) {
-                        SettingsRowLabel("Cihaz İçini Tercih Et", systemImage: "iphone.radiowaves.left.and.right", color: .indigo)
+                        SettingsRowLabel("Cihaz İçi Tanıma", systemImage: "iphone.radiowaves.left.and.right", color: .indigo)
                     }
-                    Toggle("Yalnızca Cihaz İçi STT", isOn: $draftSettings.requireOnDeviceRecognition)
-                    Text("Açıksa Apple Bulut STT'ye geçilmez ve eksik SpeechAnalyzer modeli otomatik indirilmez. Diğer isteğe bağlı AI servisleri ayrı yönetilir.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
                 if draftSettings.sttEngine.isCloudProvider {

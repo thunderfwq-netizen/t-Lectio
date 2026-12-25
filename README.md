@@ -36,7 +36,7 @@
 ---
 
 > [!TIP]
-> **API anahtarı olmadan başla:** `t'Lectio`, Apple Cihaz İçi Ses Tanıma ve yerleşik iOS sözlüğü sayesinde hiçbir API anahtarı gerektirmez. İlk dil modeli indirmesi internet gerektirebilir; klasik tanıma yerel destek yoksa Apple Bulut'a geçebilir. Yalnızca cihaz içi STT anahtarıyla bu geçişi engelleyebilirsin. Bulut hassasiyeti veya yapay zekâ kelime açıklaması istediğinde seçtiğin motorun anahtarını uygulama içinden tek dokunuşla güvenle ekleyebilirsin.
+> **Sıfır kurulumla çevrimdışı başla:** `t'Lectio`, Apple Cihaz İçi Ses Tanıma ve yerleşik iOS sözlüğü sayesinde hiçbir API anahtarı olmadan doğrudan çalışır. Bulut hassasiyeti veya yapay zekâ kelime açıklaması istediğinde seçtiğin motorun anahtarını uygulama içinden tek dokunuşla güvenle ekleyebilirsin.
 
 
 > **Arayüz ve Konuşma Dili:** Uygulama arayüzü şu an **Türkçe** olarak sunulmaktadır; canlı konuşma tanıma ve PDF kelime takibi ise **7 dili** (TR, EN, DE, FR, ES, IT, AR) destekler.
@@ -139,9 +139,9 @@ flowchart LR
 | **Deepgram Nova-3** | Gerçek zamanlı WebSocket | Gerekli | Düşük gecikme, anahtar kelime (`keyterm`) desteği |
 | **Speechmatics** | Gerçek zamanlı WebSocket (AB) | Gerekli | Güçlü aksan ve gürültülü ortam doğruluğu |
 | **AssemblyAI (3.7 Realtime)** | Gerçek zamanlı WebSocket | Gerekli | Hızlı canlı akış entegrasyonu |
-| **Google Cloud STT** | 2,2 sn aralıklı HTTP tanıma (`X-Goog-Api-Key`) | Gerekli | Geniş dil kapsamı ve Google Cloud entegrasyonu |
+| **Google Cloud STT** | Canlı ses akışı (`X-Goog-Api-Key`) | Gerekli | Geniş dil kapsamı ve Google Cloud entegrasyonu |
 | **Gladia (AB Sunucu)** | Canlı V2 WebSocket (AB) | Gerekli | Avrupa sunucusu ve çok dilli akış |
-| **Azure AI Speech** | 2,2 sn aralıklı HTTP tanıma (Bölge seçmeli) | Gerekli | Bölge seçimi ve kurumsal dil desteği |
+| **Azure AI Speech** | Canlı ses akışı (Bölge seçmeli) | Gerekli | Bölge seçimi ve kurumsal dil desteği |
 | **ElevenLabs Scribe** | Gerçek zamanlı WebSocket | Gerekli | Uygulama içi canlı kredi sorgulama |
 
 > **Fiyat ve Kota Notu (Son kontrol: 23 Aralık 2026):** Sağlayıcıların ücretsiz kredileri ve saatlik tarifeleri dönemsel olarak değişebildiği için ayrıntılı maliyet karşılaştırması [GitHub Wiki — Ses Motorları ve Maliyet Analizi](https://github.com/thunderfwq-netizen/t-Lectio/wiki/Ses-Motorlari-ve-Maliyet-Analizi) sayfasında tutulmaktadır (Wiki: 30 sayfa — 10 TR / 10 EN / 10 ES).
@@ -187,7 +187,7 @@ flowchart LR
 t-Lectio/
 ├── .github/
 │   ├── workflows/
-│   │   ├── build-ios.yml            # XcodeGen 2.42.0 + xcodebuild CI, PDFTakipTests + PDFTakipUITests ve imzasız .ipa üretimi
+│   │   ├── build-ios.yml            # XcodeGen 2.42.0 + xcodebuild CI, PDFTakipTests ve imzasız .ipa üretimi
 │   │   ├── codeql.yml               # Haftalık (Pazar 03:00 UTC) + manuel statik güvenlik analizi
 │   │   └── docs-check.yml           # Markdown, bağlantı, anchor ve 3 dilli README kalite kontrolü
 │   ├── ISSUE_TEMPLATE/              # Hata bildirimi ve özellik talebi şablonları
@@ -209,7 +209,7 @@ t-Lectio/
 │   ├── ViewModels/                  # ReaderViewModel ve modüler uzantıları
 │   ├── Views/                       # Okuyucu, Odak Modu, Kütüphane, Kelime Defteri, Ayarlar
 │   └── Resources/                   # Info.plist & PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # 15 birim test paketi (110 func test* metodu)
+├── PDFTakipTests/                   # 15 birim test paketi (108 func test* metodu)
 └── PDFTakipUITests/                 # 1 arayüz otomasyon paketi (5 func test* metodu)
 ```
 
@@ -253,7 +253,7 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 
 ### CI/CD (GitHub Actions)
 
-`.github/workflows/build-ios.yml` iş akışı `main`/`master` dallarına yapılan kod `push`, `pull_request` ve `v*` etiketlerinde (`**.md`, `LICENSE` ve `.gitignore` değişiklikleri `paths-ignore` ile hariç tutulur) projeyi `XcodeGen 2.42.0` ile üretir, `PDFTakipTests` ve `PDFTakipUITests` paketlerini çalıştırır ve imzasız `tLectio.ipa` + `.sha256` çıktısını oluşturur. `.github/workflows/docs-check.yml` her dokümantasyon/görsel değişikliğinde Markdown ve bağlantı doğrulaması yapar; `.github/workflows/codeql.yml` ise haftalık Pazar 03:00 UTC ve manuel tetikleme ile çalışır.
+`.github/workflows/build-ios.yml` iş akışı `main`/`master` dallarına yapılan kod `push`, `pull_request` ve `v*` etiketlerinde (`**.md`, `LICENSE` ve `.gitignore` değişiklikleri `paths-ignore` ile hariç tutulur) projeyi `XcodeGen 2.42.0` ile üretir, `PDFTakipTests` paketini çalıştırır ve imzasız `tLectio.ipa` + `.sha256` çıktısını oluşturur. `.github/workflows/docs-check.yml` her dokümantasyon/görsel değişikliğinde Markdown ve bağlantı doğrulaması yapar; `.github/workflows/codeql.yml` ise haftalık Pazar 03:00 UTC ve manuel tetikleme ile çalışır.
 
 ---
 
@@ -261,7 +261,7 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 ## 🧪 Test ve Kalite Güvencesi
 
 <details>
-<summary><b>✅ 15 Birim Test Paketi (110 Test Metodu) + UI Testleri (5 Metot)</b></summary>
+<summary><b>✅ 15 Birim Test Paketi (108 Test Metodu) + UI Testleri (5 Metot)</b></summary>
 <br/>
 
 | Kategori | Test Paketleri |

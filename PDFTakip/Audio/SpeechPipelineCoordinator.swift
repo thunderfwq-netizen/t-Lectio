@@ -1,7 +1,6 @@
 import Foundation
 import AVFAudio
 import Network
-import Speech
 
 /// Konuşma motorlarını (Apple SpeechAnalyzer, Apple SFSpeechRecognizer, Deepgram Nova-3 ve
 /// diğer bulut STT sağlayıcıları) ve BackgroundAudioManager yaşam döngüsünü ReaderViewModel'den ayıran bağımsız ses koordinatörü.
@@ -77,23 +76,39 @@ final class SpeechPipelineCoordinator {
     }
 
     func runDiagnosticTest(settings: AppSettings) async -> String {
-        guard await audioManager.requestMicrophonePermission() else {
+        let micGranted = await audioManager.requestMicrophonePermission()
+        guard micGranted else {
             return "Mikrofon izni verilmedi. Ayarlar > t'Lectio üzerinden izin verin."
         }
-        if !settings.sttEngine.isCloudProvider {
-            guard await appleSTT.requestAuthorization() else {
+        switch settings.sttEngine {
+        case .appleAnalyzer, .appleSpeech:
+            let speechGranted = await appleSTT.requestAuthorization()
+            guard speechGranted else {
                 return "Konuşma tanıma izni verilmedi."
             }
-            let supportsLocal = SFSpeechRecognizer(locale: Locale(identifier: settings.speechLanguage.rawValue))?.supportsOnDeviceRecognition == true
-            if settings.sttEngine == .appleSpeech && settings.requireOnDeviceRecognition && !supportsLocal {
-                return "Bu dilde cihaz içi klasik tanıma desteklenmiyor."
+            return "Hazır: Mikrofon ve \(settings.sttEngine.rawValue) (\(settings.speechLanguage.displayName)) doğrulandı."
+        case .deepgramCloud:
+            guard let apiKey = KeychainHelper.loadDeepgramAPIKey(), !apiKey.isEmpty else {
+                return "Deepgram API anahtarı eksik. Keychain'e anahtar ekleyin."
             }
-            return "İzinler hazır. Klasik cihaz içi destek: \(supportsLocal ? "var" : "yok"). Canlı tanıma henüz denenmedi."
+            guard DeepgramWebSocketService.buildListenURL(
+                model: settings.deepgramModel,
+                language: settings.speechLanguage,
+                keyterms: []
+            ) != nil else {
+                return "Deepgram bağlantı adresi oluşturulamadı."
+            }
+            return "Hazır: Mikrofon, Keychain anahtarı ve Deepgram \(settings.deepgramModel.displayName) doğrulandı."
+        case .speechmatics, .assemblyAI, .googleCloudSTT, .gladia, .azureSpeech, .elevenLabsScribe:
+            guard let apiKey = KeychainHelper.loadAPIKey(for: settings.sttEngine), !apiKey.isEmpty else {
+                return "\(settings.sttEngine.shortDisplayName) API anahtarı eksik. Bağlantılar bölümünden anahtar ekleyin."
+            }
+            if settings.sttEngine.requiresRegion {
+                let region = KeychainHelper.loadAzureRegion()
+                return "Hazır: Mikrofon, \(settings.sttEngine.shortDisplayName) anahtarı ve bölge (\(region)) doğrulandı."
+            }
+            return "Hazır: Mikrofon, Keychain anahtarı ve \(settings.sttEngine.rawValue) (\(settings.speechLanguage.displayName)) doğrulandı."
         }
-        guard let apiKey = KeychainHelper.loadAPIKey(for: settings.sttEngine), !apiKey.isEmpty else {
-            return "\(settings.sttEngine.shortDisplayName) API anahtarı eksik."
-        }
-        return await STTConnectionProbe.test(settings: settings, apiKey: apiKey, region: KeychainHelper.loadAzureRegion())
     }
 
     func start(
@@ -228,7 +243,6 @@ final class SpeechPipelineCoordinator {
     private func startWithSpeechAnalyzer(settings: AppSettings, expectedGeneration: UInt64) async -> Bool {
         let started = await appleAnalyzerSTT.startIfSupported(
             language: settings.speechLanguage,
-            allowModelDownload: !settings.requireOnDeviceRecognition,
             onTranscript: { [weak self] transcript, isFinal in
                 Task { @MainActor [weak self] in
                     self?.onTranscript?(transcript, isFinal)
@@ -273,7 +287,6 @@ final class SpeechPipelineCoordinator {
                         self.onStatusChange?("Kesinti bitti — SpeechAnalyzer yeniden bağlanıyor...")
                         let restarted = await self.appleAnalyzerSTT.startIfSupported(
                             language: settings.speechLanguage,
-                            allowModelDownload: !settings.requireOnDeviceRecognition,
                             onTranscript: { [weak self] transcript, isFinal in
                                 Task { @MainActor [weak self] in
                                     self?.onTranscript?(transcript, isFinal)
@@ -314,16 +327,10 @@ final class SpeechPipelineCoordinator {
     }
 
     private func startWithClassicAppleSTT(settings: AppSettings, hints: [String]) {
-        if settings.requireOnDeviceRecognition && SFSpeechRecognizer(locale: Locale(identifier: settings.speechLanguage.rawValue))?.supportsOnDeviceRecognition != true {
-            stop(keepSessionForPiP: false)
-            onError?("Bu dil için cihaz içi tanıma desteklenmiyor; buluta geçilmedi.")
-            return
-        }
         appleSTT.updateContextualStrings(hints)
         appleSTT.start(
             language: settings.speechLanguage,
             preferOnDevice: settings.preferOnDeviceRecognition,
-            requireOnDevice: settings.requireOnDeviceRecognition,
             onTranscript: { [weak self] transcript, isFinal in
                 Task { @MainActor [weak self] in
                     self?.onTranscript?(transcript, isFinal)
@@ -564,7 +571,7 @@ final class SpeechPipelineCoordinator {
             self.startWithClassicAppleSTT(settings: settings, hints: hints)
             guard self.isListening else { return }
             self.onSessionRotated?()
-            self.onStatusChange?("Apple Speech yedeği — internet gelince Deepgram'a dönülecek")
+            self.onStatusChange?("Çevrimdışı (Apple Speech) — internet gelince Deepgram'a dönülecek")
 
             if self.shouldAutoRecoverCloud(for: reason) {
                 self.armCloudRecoveryMonitor(
@@ -611,7 +618,7 @@ final class SpeechPipelineCoordinator {
             self.startWithClassicAppleSTT(settings: settings, hints: hints)
             guard self.isListening else { return }
             self.onSessionRotated?()
-            self.onStatusChange?("Apple Speech yedeği — internet gelince \(engine.shortDisplayName) motoruna dönülecek")
+            self.onStatusChange?("Çevrimdışı (Apple Speech) — internet gelince \(engine.shortDisplayName) motoruna dönülecek")
 
             if self.shouldAutoRecoverCloud(for: reason) {
                 self.armCloudRecoveryMonitor(

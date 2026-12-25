@@ -46,7 +46,7 @@ final class PDFTakipUITests: XCTestCase {
         buttons.element(boundBy: 0).tap()
     }
 
-    func testOpenSettingsAndAccessibleHUDToggle() {
+    func testOpenSettingsAndStealthHUDFiveTapToggle() {
         let menuButton = app.buttons["menuButton"]
         XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
         menuButton.tap()
@@ -55,15 +55,17 @@ final class PDFTakipUITests: XCTestCase {
         XCTAssertTrue(settingsItem.waitForExistence(timeout: 4))
         settingsItem.tap()
 
-        let trigger = app.switches["diagnosticsHUDToggle"]
+        let trigger = app.staticTexts["stealthHUDTrigger"]
         var scrolls = 0
-        while !trigger.isHittable && scrolls < 8 {
+        while !trigger.exists && scrolls < 6 {
             app.swipeUp()
             scrolls += 1
         }
-        XCTAssertTrue(trigger.waitForExistence(timeout: 3))
-        if trigger.value as? String != "1" { trigger.tap() }
-        XCTAssertEqual(trigger.value as? String, "1")
+        XCTAssertTrue(trigger.waitForExistence(timeout: 3), "Gizli HUD tetikleyicisi gorunmeli")
+
+        for _ in 0..<5 {
+            trigger.tap()
+        }
 
         let doneBtn = app.buttons["settingsDoneButton"]
         if doneBtn.exists {

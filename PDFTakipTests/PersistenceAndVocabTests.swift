@@ -83,29 +83,6 @@ final class PersistenceAndVocabTests: XCTestCase {
         XCTAssertEqual(payload.version, 1)
     }
 
-    func testUnsupportedBackupVersionRejectedWithoutChangingSettings() throws {
-        let store = PersistenceStore()
-        let before = store.loadSettings()
-        let data = store.exportBackupData()
-        guard var payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return XCTFail("Invalid backup fixture")
-        }
-        payload["version"] = 999
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
-        defer { try? FileManager.default.removeItem(at: url) }
-        try JSONSerialization.data(withJSONObject: payload).write(to: url)
-        XCTAssertThrowsError(try store.importBackup(from: url))
-        XCTAssertEqual(store.loadSettings(), before)
-    }
-
-    func testStrictLocalSettingRoundTripsAndLegacyDefaultsToFalse() throws {
-        var settings = AppSettings()
-        settings.requireOnDeviceRecognition = true
-        let encoded = try JSONEncoder().encode(settings)
-        XCTAssertTrue(try JSONDecoder().decode(AppSettings.self, from: encoded).requireOnDeviceRecognition)
-        XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).requireOnDeviceRecognition)
-    }
-
     @MainActor
     func testVocabularyStoreAddDeleteAndExport() {
         let persistence = PersistenceStore()

@@ -372,7 +372,6 @@ struct AppSettings: Codable, Equatable {
     var speechLanguage: SpeechLanguage = .turkish
     var sttEngine: STTEngineMode = .appleAnalyzer
     var preferOnDeviceRecognition: Bool = true
-    var requireOnDeviceRecognition: Bool = false
     var deepgramModel: DeepgramModelOption = .nova3
     var classroomModeEnabled: Bool = true
     var classroomSensitivity: ClassroomSensitivityProfile = .ultraDistant
@@ -412,7 +411,6 @@ struct AppSettings: Codable, Equatable {
         speechLanguage = (try? c.decodeIfPresent(SpeechLanguage.self, forKey: .speechLanguage)) ?? .turkish
         sttEngine = (try? c.decodeIfPresent(STTEngineMode.self, forKey: .sttEngine)) ?? .appleAnalyzer
         preferOnDeviceRecognition = (try? c.decodeIfPresent(Bool.self, forKey: .preferOnDeviceRecognition)) ?? true
-        requireOnDeviceRecognition = (try? c.decodeIfPresent(Bool.self, forKey: .requireOnDeviceRecognition)) ?? false
         deepgramModel = (try? c.decodeIfPresent(DeepgramModelOption.self, forKey: .deepgramModel)) ?? .nova3
         classroomModeEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .classroomModeEnabled)) ?? true
         classroomSensitivity = (try? c.decodeIfPresent(ClassroomSensitivityProfile.self, forKey: .classroomSensitivity)) ?? .ultraDistant
