@@ -9,7 +9,7 @@
 <br/>
 <br/>
 
-**<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe** &nbsp;·&nbsp; **[<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English](README.en.md)** &nbsp;·&nbsp; **[<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español](README.es.md)**
+**<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe** &nbsp;·&nbsp; **[<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English](.github/docs/README.en.md)** &nbsp;·&nbsp; **[<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español](.github/docs/README.es.md)**
 
 <br/>
 
@@ -30,7 +30,7 @@
 **[Ekran Görüntüleri](#ekran-goruntuleri)** &nbsp;·&nbsp;
 **[Testler](#testler)** &nbsp;·&nbsp;
 **[Gizlilik](#gizlilik)** &nbsp;·&nbsp;
-**[Destek](SUPPORT.md)**
+**[Destek](.github/SUPPORT.md)**
 
 </div>
 
@@ -161,7 +161,7 @@ flowchart LR
       <b>Yerleşik 4'lü Benchmark</b><br/><sub>500 kelime bellek içi eşleştirme ve stres testi</sub>
     </td>
     <td align="center" width="33%">
-      <b>Ayrıntılı Test Kayıtları</b><br/><sub><a href="DEVICE_TEST_MATRIX.md">DEVICE_TEST_MATRIX.md</a> · <a href="PRIVACY.md">PRIVACY.md</a></sub>
+      <b>Ayrıntılı Test Kayıtları</b><br/><sub><a href=".github/docs/DEVICE_TEST_MATRIX.md">DEVICE_TEST_MATRIX.md</a> · <a href=".github/docs/PRIVACY.md">PRIVACY.md</a></sub>
     </td>
   </tr>
 </table>
@@ -315,7 +315,7 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 
 ### Fiziksel Cihaz Doğrulaması (iPhone 15 · iOS 27.0 — 22 Aralık 2026)
 
-Gerçek **iPhone 15 (`iPhone15,4`)** üzerinde **18/19 senaryo GEÇTİ, 1 senaryo KISMI** (ayrıntılar: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)):
+Gerçek **iPhone 15 (`iPhone15,4`)** üzerinde **18/19 senaryo GEÇTİ, 1 senaryo KISMI** (ayrıntılar: [`DEVICE_TEST_MATRIX.md`](.github/docs/DEVICE_TEST_MATRIX.md)):
 
 | Test / Senaryo | Doğrulanan Ölçüm | Durum |
 | :--- | :--- | :---: |
@@ -342,12 +342,12 @@ CI iş akışı belge-dışı (`paths-ignore` dışı) kod push/PR'larında `PDF
 
 - **Sıfır Gömülü Gizli Bilgi:** Anahtarlar yalnızca cihaz içi `Keychain` üzerinde tutulur.
 - **Çevrimdışı Öncelikli Mimari:** PDF dosyaları, Vision OCR ve sistem sözlüğü cihaz içinde çalışır. Apple Yeni Nesil (`SpeechAnalyzer`) yalnızca dil modeli cihazda yoksa ilk kurulumda indirme yapar, ardından çevrimdışı çalışır; Apple Klasik (`SFSpeechRecognizer`) ise yerel destek yoksa Apple Bulut kullanabilir.
-- **Şeffaf Veri Akışı (Bulut STT ve AI Ayrımı):** PDF dosyaları ve Vision OCR tamamen cihaz içinde işlenir. İsteğe bağlı bir bulut konuşma tanıma motoru (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech veya ElevenLabs) seçildiğinde, canlı mikrofon sesi kullanıcının kendi API anahtarıyla doğrudan seçili üçüncü taraf STT sağlayıcısına aktarılır. Yapay zekâ kelime açıklaması ise yalnızca kullanıcı tetiklediğinde ilgili kelime ve cümle bağlamını gönderir. `PrivacyInfo.xcprivacy` manifesti projeye dahildir. Ayrıntılı veri akışı ve kullanıcı hakları için [`PRIVACY.md`](PRIVACY.md) belgesini inceleyin.
+- **Şeffaf Veri Akışı (Bulut STT ve AI Ayrımı):** PDF dosyaları ve Vision OCR tamamen cihaz içinde işlenir. İsteğe bağlı bir bulut konuşma tanıma motoru (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech veya ElevenLabs) seçildiğinde, canlı mikrofon sesi kullanıcının kendi API anahtarıyla doğrudan seçili üçüncü taraf STT sağlayıcısına aktarılır. Yapay zekâ kelime açıklaması ise yalnızca kullanıcı tetiklediğinde ilgili kelime ve cümle bağlamını gönderir. `PrivacyInfo.xcprivacy` manifesti projeye dahildir. Ayrıntılı veri akışı ve kullanıcı hakları için [`PRIVACY.md`](.github/docs/PRIVACY.md) belgesini inceleyin.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.* · [MIT Lisansı](LICENSE) · [Gizlilik](PRIVACY.md) · [Destek](SUPPORT.md) · [GitHub Wiki (30 Sayfa)](https://github.com/thunderfwq-netizen/t-Lectio/wiki)
+**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.* · [MIT Lisansı](LICENSE) · [Gizlilik](.github/docs/PRIVACY.md) · [Destek](.github/SUPPORT.md) · [GitHub Wiki (30 Sayfa)](https://github.com/thunderfwq-netizen/t-Lectio/wiki)
 
 </div>
