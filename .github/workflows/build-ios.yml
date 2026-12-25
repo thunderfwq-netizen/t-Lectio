@@ -23,7 +23,7 @@ on:
       runner:
         description: "macOS Runner (onerilen: macos-15 Apple Silicon)"
         type: choice
-        default: macos-15-intel
+        default: macos-15
         options:
           - macos-15
           - macos-26
@@ -107,8 +107,12 @@ jobs:
           XCODE_VER=$(xcodebuild -version | tr '\n' '-' | tr ' ' '_' | sed 's/-$//')
           SDK_VER=$(xcrun --sdk iphonesimulator --show-sdk-version)
           JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 3)
-          # Test derlemesinde 1 cekirdegi arka plandaki Simulator boot'una ayir (3 vCPU'da 2 compile job)
-          TEST_BUILD_JOBS=$(( JOBS > 2 ? JOBS - 1 : JOBS ))
+          # 3 vCPU'lu M1'de 1 cekirdegi Simulator boot'una ayir; 4+ vCPU'lu Intel'de tam cekirdek kullan
+          if [ "$(uname -m)" = "arm64" ] && [ "$JOBS" -eq 3 ]; then
+            TEST_BUILD_JOBS=2
+          else
+            TEST_BUILD_JOBS="$JOBS"
+          fi
           SHOULD_RUN_TESTS="true"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.run_tests }}" == "false" ]]; then
             SHOULD_RUN_TESTS="false"
@@ -543,14 +547,14 @@ jobs:
       # DUZELTME: push olayinda inputs.run_tests bos oldugu icin should_run_tests kullanilir
       # ---------------------------------------------------------------------
       - name: 11a. Save XcodeGen Cache (Main/Tag Only)
-        if: ${{ github.event_name == 'push' && steps.cache_xcodegen.outputs.cache-hit != 'true' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.cache_xcodegen.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
           path: ~/.cache/ci-tools/xcodegen-bundle
           key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
 
       - name: 11b. Save Unit-Test DerivedData Cache (Main/Tag Only)
-        if: ${{ github.event_name == 'push' && steps.meta.outputs.should_run_tests == 'true' && steps.cache_tests.outputs.cache-hit != 'true' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.meta.outputs.should_run_tests == 'true' && steps.cache_tests.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
           path: |
@@ -559,7 +563,7 @@ jobs:
           key: dd-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift', 'PDFTakipTests/**/*.swift') }}
 
       - name: 11c. Save IPA DerivedData Cache (Main/Tag Only)
-        if: ${{ github.event_name == 'push' && steps.cache_ipa.outputs.cache-hit != 'true' }}
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.cache_ipa.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
           path: |
