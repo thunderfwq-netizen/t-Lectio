@@ -9,7 +9,7 @@
 <br/>
 <br/>
 
-**[<img src="../assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](../../README.md)** &nbsp;·&nbsp; **[<img src="../assets/flag-gb.svg" width="18" height="12" alt="EN"> English](README.en.md)** &nbsp;·&nbsp; **<img src="../assets/flag-es.svg" width="18" height="12" alt="ES"> Español**
+**[<img src="../assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](https://github.com/thunderfwq-netizen/t-Lectio)** &nbsp;·&nbsp; **[<img src="../assets/flag-gb.svg" width="18" height="12" alt="EN"> English](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/README.en.md)** &nbsp;·&nbsp; **<img src="../assets/flag-es.svg" width="18" height="12" alt="ES"> Español**
 
 <br/>
 
@@ -18,8 +18,8 @@
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20CALayer-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
 [![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20STT%20en%20la%20nube-0EA5E9?style=for-the-badge)](#comparacion)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
-[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](../workflows/build-ios.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](../../LICENSE)
+[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/LICENSE)
 
 <br/>
 
@@ -29,7 +29,7 @@
 **[Instalación](#instalacion)** &nbsp;·&nbsp;
 **[Pruebas](#pruebas)** &nbsp;·&nbsp;
 **[Privacidad](#privacidad)** &nbsp;·&nbsp;
-**[Soporte](../SUPPORT.md)**
+**[Soporte](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SUPPORT.md)**
 
 </div>
 
@@ -276,7 +276,7 @@ Desde la aplicación, ve a la renovada pantalla **Ajustes → Servicios y API**:
 
 ### Verificación en Dispositivo Físico (iPhone 15 · iOS 27.0 — 22 dic. 2026)
 
-Verificado en hardware real **iPhone 15 (`iPhone15,4`)** — **18/19 APROBADO, 1 PARCIAL** (matriz completa: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)):
+Verificado en hardware real **iPhone 15 (`iPhone15,4`)** — **18/19 APROBADO, 1 PARCIAL** (matriz completa: [`DEVICE_TEST_MATRIX.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/DEVICE_TEST_MATRIX.md)):
 
 | Escenario | Métricas de Hardware Verificadas | Estado |
 | :--- | :--- | :---: |
@@ -303,12 +303,12 @@ CI ejecuta las pruebas unitarias `PDFTakipTests` (15 archivos / 110 métodos) y 
 
 - **Cero secretos incrustados:** Todas las claves API se guardan únicamente en **iOS Keychain** cifrado (`ThisDeviceOnly`) y se excluyen de las copias JSON.
 - **Arquitectura sin conexión por defecto:** Los archivos PDF, Vision OCR y el diccionario integrado de iOS se ejecutan en el dispositivo. Apple Nueva generación (`SpeechAnalyzer`) descarga el modelo de idioma solo si aún no está instalado y funciona sin conexión después; Apple Clásico (`SFSpeechRecognizer`) puede recurrir a Apple Cloud si no hay soporte local.
-- **Flujo de datos transparente (STT en la nube e IA):** Si activas un motor de voz en la nube (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech o ElevenLabs), el audio del micrófono en vivo se transmite directamente al proveedor seleccionado con tu propia clave API. Las explicaciones de palabras con IA envían únicamente la palabra seleccionada y su contexto de oración cuando lo solicitas. Se incluye `PrivacyInfo.xcprivacy`. Consulta [`PRIVACY.md`](PRIVACY.md) para la política completa de privacidad y flujo de datos.
+- **Flujo de datos transparente (STT en la nube e IA):** Si activas un motor de voz en la nube (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech o ElevenLabs), el audio del micrófono en vivo se transmite directamente al proveedor seleccionado con tu propia clave API. Las explicaciones de palabras con IA envían únicamente la palabra seleccionada y su contexto de oración cuando lo solicitas. Se incluye `PrivacyInfo.xcprivacy`. Consulta [`PRIVACY.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/PRIVACY.md) para la política completa de privacidad y flujo de datos.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Escucha, sigue y evita que te pierdas tu turno.* · [Licencia MIT](../../LICENSE) · [Privacidad](PRIVACY.md) · [Soporte](../SUPPORT.md) · [GitHub Wiki (30 páginas)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/ES-Home)
+**t'Lectio** — *Escucha, sigue y evita que te pierdas tu turno.* · [Licencia MIT](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/LICENSE) · [Privacidad](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/PRIVACY.md) · [Soporte](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SUPPORT.md) · [GitHub Wiki (30 páginas)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/ES-Home)
 
 </div>

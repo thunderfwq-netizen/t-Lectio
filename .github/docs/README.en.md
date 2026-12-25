@@ -9,7 +9,7 @@
 <br/>
 <br/>
 
-**[<img src="../assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](../../README.md)** &nbsp;·&nbsp; **<img src="../assets/flag-gb.svg" width="18" height="12" alt="EN"> English** &nbsp;·&nbsp; **[<img src="../assets/flag-es.svg" width="18" height="12" alt="ES"> Español](README.es.md)**
+**[<img src="../assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](https://github.com/thunderfwq-netizen/t-Lectio)** &nbsp;·&nbsp; **<img src="../assets/flag-gb.svg" width="18" height="12" alt="EN"> English** &nbsp;·&nbsp; **[<img src="../assets/flag-es.svg" width="18" height="12" alt="ES"> Español](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/README.es.md)**
 
 <br/>
 
@@ -18,8 +18,8 @@
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20CALayer-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
 [![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20Cloud%20Engines-0EA5E9?style=for-the-badge)](#comparison)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
-[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](../workflows/build-ios.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](../../LICENSE)
+[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/LICENSE)
 
 <br/>
 
@@ -29,7 +29,7 @@
 **[Setup](#setup)** &nbsp;·&nbsp;
 **[Tests](#tests)** &nbsp;·&nbsp;
 **[Privacy](#privacy)** &nbsp;·&nbsp;
-**[Support](../SUPPORT.md)**
+**[Support](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SUPPORT.md)**
 
 </div>
 
@@ -276,7 +276,7 @@ Go to the redesigned **Settings → Services & API** screen within the app:
 
 ### Physical Device Verification (iPhone 15 · iOS 27.0 — Dec 22, 2026)
 
-Verified on physical **iPhone 15 (`iPhone15,4`)** hardware — **18/19 PASSED, 1 PARTIAL** (full matrix: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)):
+Verified on physical **iPhone 15 (`iPhone15,4`)** hardware — **18/19 PASSED, 1 PARTIAL** (full matrix: [`DEVICE_TEST_MATRIX.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/DEVICE_TEST_MATRIX.md)):
 
 | Scenario | Verified Hardware Metrics | Status |
 | :--- | :--- | :---: |
@@ -303,12 +303,12 @@ CI runs the `PDFTakipTests` unit test suite (15 files / 110 methods) and mandato
 
 - **Zero Embedded Secrets:** All API keys are stored exclusively in the encrypted **iOS Keychain** (`ThisDeviceOnly`) and excluded from JSON backups.
 - **Offline-First Core:** PDF files, Vision OCR, and the built-in iOS dictionary run locally on-device. Apple Next-Gen (`SpeechAnalyzer`) downloads a locale model from Apple only if not yet installed and runs offline afterward; Apple Classic (`SFSpeechRecognizer`) may fall back to Apple Cloud when on-device recognition is unsupported.
-- **Transparent Data Flow (Cloud STT & AI):** When you opt into a cloud speech engine (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech, or ElevenLabs), live microphone audio is streamed directly to your selected third-party provider using your own API key. AI word explanations send only the selected word and surrounding sentence context when explicitly requested. `PrivacyInfo.xcprivacy` is included in the project. See [`PRIVACY.md`](PRIVACY.md) for the complete data-flow and privacy policy.
+- **Transparent Data Flow (Cloud STT & AI):** When you opt into a cloud speech engine (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech, or ElevenLabs), live microphone audio is streamed directly to your selected third-party provider using your own API key. AI word explanations send only the selected word and surrounding sentence context when explicitly requested. `PrivacyInfo.xcprivacy` is included in the project. See [`PRIVACY.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/PRIVACY.md) for the complete data-flow and privacy policy.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Listens, tracks, and prevents you from missing your turn.* · [MIT License](../../LICENSE) · [Privacy](PRIVACY.md) · [Support](../SUPPORT.md) · [GitHub Wiki (30 Pages)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Home)
+**t'Lectio** — *Listens, tracks, and prevents you from missing your turn.* · [MIT License](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/LICENSE) · [Privacy](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/PRIVACY.md) · [Support](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SUPPORT.md) · [GitHub Wiki (30 Pages)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/EN-Home)
 
 </div>
