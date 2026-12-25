@@ -23,7 +23,7 @@ on:
       runner:
         description: "macOS Runner (onerilen: macos-15 Apple Silicon)"
         type: choice
-        default: macos-15
+        default: macos-15-intel
         options:
           - macos-15
           - macos-26
@@ -240,7 +240,8 @@ jobs:
                       name = d.get("name", "")
                       if pref in name and "Pro Max" not in name:
                           rt_short = rt.split("SimRuntime.")[-1]
-                          print(f"{d[\"udid\"]}|{name}|{rt_short}")
+                          udid = d["udid"]
+                          print(f"{udid}|{name}|{rt_short}")
                           sys.exit(0)
           ')
           SIM_UDID="${SIM_INFO%%|*}"
@@ -423,7 +424,8 @@ jobs:
             try:
                 for t in json.load(sys.stdin):
                     if t.get("name") == "PDFTakip.app":
-                        print(f"{t.get(\"lineCoverage\", 0) * 100:.1f}%")
+                        pct = t.get("lineCoverage", 0) * 100
+                        print(f"{pct:.1f}%")
                         sys.exit(0)
                 print("N/A")
             except Exception:
