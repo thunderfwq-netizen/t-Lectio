@@ -64,6 +64,7 @@ env:
   EXPECTED_BUNDLE_ID: com.tlectio.app
   IPA_NAME: tLectio.ipa
   XCODEGEN_VERSION: "2.42.0"
+  XCODEGEN_SHA256: "1b677f04a4239e90c5b4a1b2ed0d5eefaf5afab2f012af6dacef6d4d3a53ccba"
   MAX_TEST_BUILD_SEC: "120"
   MAX_TEST_EXEC_SEC: "120"
   MAX_IPA_BUILD_SEC: "180"
@@ -92,7 +93,7 @@ jobs:
 
     steps:
       - name: 1. Checkout Repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -107,12 +108,8 @@ jobs:
           XCODE_VER=$(xcodebuild -version | tr '\n' '-' | tr ' ' '_' | sed 's/-$//')
           SDK_VER=$(xcrun --sdk iphonesimulator --show-sdk-version)
           JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 3)
-          # 3 vCPU'lu M1'de 1 cekirdegi Simulator boot'una ayir; 4+ vCPU'lu Intel'de tam cekirdek kullan
-          if [ "$(uname -m)" = "arm64" ] && [ "$JOBS" -eq 3 ]; then
-            TEST_BUILD_JOBS=2
-          else
-            TEST_BUILD_JOBS="$JOBS"
-          fi
+          # Simulator derleme sirasinda kapali tutuldugu icin (7 GB RAM swap onlemi) tum cekirdekler derlemeye verilir
+          TEST_BUILD_JOBS="$JOBS"
           SHOULD_RUN_TESTS="true"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.run_tests }}" == "false" ]]; then
             SHOULD_RUN_TESTS="false"
@@ -123,7 +120,8 @@ jobs:
           echo "jobs=${JOBS}" >> "$GITHUB_OUTPUT"
           echo "test_build_jobs=${TEST_BUILD_JOBS}" >> "$GITHUB_OUTPUT"
           echo "should_run_tests=${SHOULD_RUN_TESTS}" >> "$GITHUB_OUTPUT"
-          echo "Runner: $(uname -m) | CPU: ${JOBS} (test-build: ${TEST_BUILD_JOBS}) | Xcode: ${XCODE_VER} | iOS Sim SDK: ${SDK_VER}"
+          DISK_AVAIL=$(df -h . | awk 'NR==2 {print $4}')
+          echo "Runner: $(uname -m) | CPU: ${JOBS} (test-build: ${TEST_BUILD_JOBS}) | Free Disk: ${DISK_AVAIL} | Xcode: ${XCODE_VER} | iOS Sim SDK: ${SDK_VER}"
 
           # Statik Kalite & Guvenlik Kapisi (Fail-Fast)
           plutil -lint PDFTakip/Resources/Info.plist
@@ -184,7 +182,7 @@ jobs:
       # ---------------------------------------------------------------------
       - name: 3a. Restore XcodeGen Cache
         id: cache_xcodegen
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ~/.cache/ci-tools/xcodegen-bundle
           key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
@@ -192,7 +190,7 @@ jobs:
       - name: 3b. Restore Unit-Test DerivedData Cache
         id: cache_tests
         if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             build-tests/Build/Intermediates.noindex
@@ -203,7 +201,7 @@ jobs:
 
       - name: 3c. Restore IPA DerivedData Cache
         id: cache_ipa
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             build-ipa/Build/Intermediates.noindex
@@ -213,58 +211,11 @@ jobs:
             dd-ipa-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-
 
       # ---------------------------------------------------------------------
-      # FAZ A: ERKEN SIMULATOR PRE-BOOT (Cache Restore biter bitmez, XcodeGen'den ONCE)
-      # Hafif iOS 18 runtime oncelikli secim (agir iOS 26 CoreSim yukunden kacinir)
+      # FAZ A: FAST-FAIL BIRIM TESTLERI (7 GB RAM IZOLASYONLU)
+      # 1) XcodeGen -> 2) build-for-testing (Simulator KAPALI, tam RAM+CPU)
+      # 3) Hafif iOS 18 Simulator acilisi -> -xctestrun -> Aninda kapatma
       # ---------------------------------------------------------------------
-      - name: 4. Select Lightweight Simulator (Prefer iOS 18 Runtime) & Detached Pre-Boot
-        id: sim
-        if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_VER="${{ steps.meta.outputs.sdk_ver }}"
-          SIM_INFO=$(xcrun simctl list devices available -j | SDK_VER="$SDK_VER" python3 -c '
-          import json, os, sys
-          sdk = os.environ.get("SDK_VER", "").replace(".", "-")
-          data = json.load(sys.stdin).get("devices", {})
-          preferred = ("iPhone SE", "iPhone 16e", "iPhone 16", "iPhone 15", "iPhone")
-
-          ios_runtimes = sorted([rt for rt in data if "iOS" in rt])
-          # Oncelik 1: Deployment target (18.0) ile uyumlu en hafif iOS 18 runtime (Xcode 26 CoreSim agirligindan kacinir)
-          ordered = [rt for rt in ios_runtimes if "iOS-18" in rt]
-          # Oncelik 2: SDK ile eslesen runtime
-          ordered += [rt for rt in ios_runtimes if sdk and sdk in rt and rt not in ordered]
-          # Oncelik 3: Diger mevcut iOS runtime lar (en hafif/eski olandan baslayarak)
-          ordered += [rt for rt in ios_runtimes if rt not in ordered]
-
-          for rt in ordered:
-              devs = [d for d in data.get(rt, []) if d.get("isAvailable")]
-              for pref in preferred:
-                  for d in devs:
-                      name = d.get("name", "")
-                      if pref in name and "Pro Max" not in name:
-                          rt_short = rt.split("SimRuntime.")[-1]
-                          udid = d["udid"]
-                          print(f"{udid}|{name}|{rt_short}")
-                          sys.exit(0)
-          ')
-          SIM_UDID="${SIM_INFO%%|*}"
-          SIM_REST="${SIM_INFO#*|}"
-          SIM_NAME="${SIM_REST%%|*}"
-          SIM_RT="${SIM_REST#*|}"
-
-          echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
-          echo "name=${SIM_NAME}" >> "$GITHUB_OUTPUT"
-          echo "runtime=${SIM_RT}" >> "$GITHUB_OUTPUT"
-
-          if [ -n "$SIM_UDID" ]; then
-            echo "Hafif simulator secildi: ${SIM_NAME} (${SIM_RT}) [${SIM_UDID}]"
-            # Tum FD'ler kapali detached boot: XcodeGen ve build-for-testing sirasinda arka planda acilir
-            nohup xcrun simctl boot "$SIM_UDID" </dev/null >/dev/null 2>&1 &
-            disown || true
-          fi
-
-      - name: 5. Install Pinned XcodeGen & Generate Project
+      - name: 4. Install Pinned XcodeGen (SHA-256 Verified) & Generate Project
         shell: bash
         run: |
           set -euo pipefail
@@ -276,10 +227,10 @@ jobs:
           if [ -z "$XCODEGEN_BIN" ] || [ ! -x "$XCODEGEN_BIN" ]; then
             rm -rf "$XCODEGEN_DIR"
             mkdir -p "$XCODEGEN_DIR"
-            # Sabit surum indirimi (unpinned latest fallback guvenlik geregi kaldirildi)
             curl --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 -fsSL \
               "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.artifactbundle.zip" \
               -o /tmp/xcodegen.zip
+            echo "${XCODEGEN_SHA256}  /tmp/xcodegen.zip" | shasum -a 256 -c -
             unzip -q -o /tmp/xcodegen.zip -d "$XCODEGEN_DIR"
             rm -f /tmp/xcodegen.zip
             XCODEGEN_BIN=$(find "$XCODEGEN_DIR" -type f -name xcodegen -perm -u+x | head -n 1)
@@ -287,34 +238,30 @@ jobs:
           fi
           "$XCODEGEN_BIN" generate --spec project.yml
 
-      - name: 6. Build Unit Tests (build-for-testing, PDFTakipUnitTests Only)
+      - name: 5. Build Unit Tests (build-for-testing, Simulator OFF for Zero RAM Swap)
         id: build_tests
         if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
           T_START=$(date +%s)
-          TEST_BUILD_JOBS="${{ steps.meta.outputs.test_build_jobs }}"
-          SIM_UDID="${{ steps.sim.outputs.udid }}"
-          SIM_DEST="generic/platform=iOS Simulator"
-          if [ -n "$SIM_UDID" ]; then
-            SIM_DEST="platform=iOS Simulator,id=${SIM_UDID}"
-          fi
+          JOBS="${{ steps.meta.outputs.jobs }}"
 
           COV_FLAG="NO"
           if [[ "${{ inputs.enable_coverage }}" == "true" || "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
             COV_FLAG="YES"
           fi
 
+          # Simulator acilmadan generic/platform=iOS Simulator hedefiyle derle: 7 GB RAM'in tamami SwiftCompile'a ayrilir
           set +e
           xcodebuild \
             -project "${PROJECT_NAME}" \
             -scheme "${UNIT_TEST_SCHEME}" \
             -configuration Debug \
-            -destination "${SIM_DEST}" \
+            -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build-tests \
             -parallelizeTargets \
-            -jobs "${TEST_BUILD_JOBS}" \
+            -jobs "${JOBS}" \
             -enableCodeCoverage "${COV_FLAG}" \
             -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
@@ -333,7 +280,7 @@ jobs:
 
           BUILD_SEC=$(( $(date +%s) - T_START ))
           echo "build_sec=${BUILD_SEC}" >> "$GITHUB_OUTPUT"
-          echo "Birim testi derleme suresi: ${BUILD_SEC} sn (jobs=${TEST_BUILD_JOBS})"
+          echo "Birim testi derleme suresi: ${BUILD_SEC} sn (jobs=${JOBS}, Simulator kapali)"
           if [ "$BUILD_SEC" -gt "$MAX_TEST_BUILD_SEC" ]; then
             echo "::warning::Test derleme suresi esigi asti (${BUILD_SEC}s > ${MAX_TEST_BUILD_SEC}s)"
           fi
@@ -343,15 +290,45 @@ jobs:
             exit "$BUILD_EXIT"
           fi
 
-      - name: 7. Execute Unit Tests (test-without-building via .xctestrun)
+      - name: 6. Boot Lightweight Simulator (Prefer iOS 18) & Run Unit Tests (-xctestrun)
         id: run_tests
         if: ${{ steps.meta.outputs.should_run_tests == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
           T_BOOT_START=$(date +%s)
-          SIM_UDID="${{ steps.sim.outputs.udid }}"
+          SDK_VER="${{ steps.meta.outputs.sdk_ver }}"
+          SIM_INFO=$(xcrun simctl list devices available -j | SDK_VER="$SDK_VER" python3 -c '
+          import json, os, sys
+          sdk = os.environ.get("SDK_VER", "").replace(".", "-")
+          data = json.load(sys.stdin).get("devices", {})
+          preferred = ("iPhone SE", "iPhone 16e", "iPhone 16", "iPhone 15", "iPhone")
+          ios_runtimes = sorted([rt for rt in data if "iOS" in rt])
+          ordered = [rt for rt in ios_runtimes if "iOS-18" in rt]
+          ordered += [rt for rt in ios_runtimes if sdk and sdk in rt and rt not in ordered]
+          ordered += [rt for rt in ios_runtimes if rt not in ordered]
+          for rt in ordered:
+              devs = [d for d in data.get(rt, []) if d.get("isAvailable")]
+              for pref in preferred:
+                  for d in devs:
+                      name = d.get("name", "")
+                      if pref in name and "Pro Max" not in name:
+                          rt_short = rt.split("SimRuntime.")[-1]
+                          udid = d["udid"]
+                          print(f"{udid}|{name}|{rt_short}")
+                          sys.exit(0)
+          ')
+          SIM_UDID="${SIM_INFO%%|*}"
+          SIM_REST="${SIM_INFO#*|}"
+          SIM_NAME="${SIM_REST%%|*}"
+          SIM_RT="${SIM_REST#*|}"
+
+          echo "sim_name=${SIM_NAME}" >> "$GITHUB_OUTPUT"
+          echo "sim_runtime=${SIM_RT}" >> "$GITHUB_OUTPUT"
+
           if [ -n "$SIM_UDID" ]; then
+            echo "Hafif simulator secildi: ${SIM_NAME} (${SIM_RT}) [${SIM_UDID}]"
+            xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 || true
             xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
             SIM_DEST="platform=iOS Simulator,id=${SIM_UDID}"
           else
@@ -359,14 +336,13 @@ jobs:
           fi
           BOOT_WAIT_SEC=$(( $(date +%s) - T_BOOT_START ))
           echo "boot_wait_sec=${BOOT_WAIT_SEC}" >> "$GITHUB_OUTPUT"
-          echo "Simulator hazir olma beklemesi (bootstatus): ${BOOT_WAIT_SEC} sn"
+          echo "Simulator secim + boot suresi: ${BOOT_WAIT_SEC} sn"
 
           COV_FLAG="NO"
           if [[ "${{ inputs.enable_coverage }}" == "true" || "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
             COV_FLAG="YES"
           fi
 
-          # Dogrudan .xctestrun kullanarak proje/sema yeniden yukleme maliyetini atla
           XCTESTRUN_FILE=$(find build-tests/Build/Products -maxdepth 1 -name '*.xctestrun' | head -n 1 || true)
 
           T_TEST_START=$(date +%s)
@@ -400,7 +376,7 @@ jobs:
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
 
-          # Test biter bitmez simulatoru kapat: IPA derlemesi icin RAM/CPU bosaltir ve Complete-Job takilmasini onler
+          # Test biter bitmez simulatoru kapat: IPA derlemesi icin 7 GB RAM'i tamamen bosaltir
           if [ -n "$SIM_UDID" ]; then
             xcrun simctl shutdown "$SIM_UDID" >/dev/null 2>&1 || true
           fi
@@ -408,7 +384,7 @@ jobs:
 
           EXEC_SEC=$(( $(date +%s) - T_TEST_START ))
           echo "exec_sec=${EXEC_SEC}" >> "$GITHUB_OUTPUT"
-          echo "XCTest calistirma + host acilis suresi: ${EXEC_SEC} sn (Boot bekleme: ${BOOT_WAIT_SEC} sn)"
+          echo "XCTest calistirma + host acilis suresi: ${EXEC_SEC} sn (Boot: ${BOOT_WAIT_SEC} sn)"
 
           if [ "$EXEC_SEC" -gt "$MAX_TEST_EXEC_SEC" ]; then
             echo "::warning::Test calistirma suresi esigi asti (${EXEC_SEC}s > ${MAX_TEST_EXEC_SEC}s)"
@@ -526,7 +502,7 @@ jobs:
             "build_number": "${GITHUB_RUN_NUMBER}",
             "commit": "${GITHUB_SHA}",
             "ipa_size": "${IPA_SIZE}",
-            "simulator": "${{ steps.sim.outputs.name || 'N/A' }} (${{ steps.sim.outputs.runtime || 'N/A' }})",
+            "simulator": "${{ steps.run_tests.outputs.sim_name || 'N/A' }} (${{ steps.run_tests.outputs.sim_runtime || 'N/A' }})",
             "test_build_seconds": ${{ steps.build_tests.outputs.build_sec || 0 }},
             "sim_boot_wait_seconds": ${{ steps.run_tests.outputs.boot_wait_sec || 0 }},
             "test_exec_seconds": ${{ steps.run_tests.outputs.exec_sec || 0 }},
@@ -536,7 +512,7 @@ jobs:
           echo "Paket hazir: dist/${IPA_NAME} (${IPA_SIZE})"
 
       - name: 10. Upload Unsigned IPA Artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: tLectio-Unsigned-IPA
           path: dist/
@@ -548,14 +524,14 @@ jobs:
       # ---------------------------------------------------------------------
       - name: 11a. Save XcodeGen Cache (Main/Tag Only)
         if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.cache_xcodegen.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ~/.cache/ci-tools/xcodegen-bundle
           key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
 
       - name: 11b. Save Unit-Test DerivedData Cache (Main/Tag Only)
         if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.meta.outputs.should_run_tests == 'true' && steps.cache_tests.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             build-tests/Build/Intermediates.noindex
@@ -564,12 +540,23 @@ jobs:
 
       - name: 11c. Save IPA DerivedData Cache (Main/Tag Only)
         if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.cache_ipa.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             build-ipa/Build/Intermediates.noindex
             build-ipa/ModuleCache.noindex
           key: dd-ipa-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift') }}
+
+      - name: 11d. Upload Failure Diagnostics (On Failure Only)
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ci-failure-diagnostics-${{ github.run_number }}
+          path: |
+            logs/
+            TestResults.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: 12. Guaranteed Simulator Cleanup
         if: always()
@@ -588,7 +575,7 @@ jobs:
             echo "| --- | --- |"
             echo "| **Runner / Mimari** | \`${{ inputs.runner || 'macos-15' }}\` (\`${{ runner.arch }}\`) |"
             echo "| **Xcode / SDK** | \`${{ steps.meta.outputs.xcode_ver }}\` / iOS \`${{ steps.meta.outputs.sdk_ver }}\` |"
-            echo "| **Simulator** | \`${{ steps.sim.outputs.name || 'N/A' }}\` (\`${{ steps.sim.outputs.runtime || 'N/A' }}\`) |"
+            echo "| **Simulator** | \`${{ steps.run_tests.outputs.sim_name || 'N/A' }}\` (\`${{ steps.run_tests.outputs.sim_runtime || 'N/A' }}\`) |"
             echo "| **Birim Testi Durumu** | ${{ steps.run_tests.outputs.test_status || 'Atlandi' }} |"
             echo "| **Test Derleme (`build-for-testing`)** | **${{ steps.build_tests.outputs.build_sec || 0 }} sn** (Cache Hit: \`${{ steps.cache_tests.outputs.cache-hit || 'false' }}\`) |"
             echo "| **Simulator Boot Bekleme (`bootstatus`)** | **${{ steps.run_tests.outputs.boot_wait_sec || 0 }} sn** |"
@@ -611,7 +598,7 @@ jobs:
       contents: write
     steps:
       - name: Download IPA Artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: tLectio-Unsigned-IPA
           path: dist
