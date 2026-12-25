@@ -9,7 +9,7 @@
 <br/>
 <br/>
 
-**<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe** &nbsp;·&nbsp; **[<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English](.github/docs/README.en.md)** &nbsp;·&nbsp; **[<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español](.github/docs/README.es.md)**
+**<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe** &nbsp;·&nbsp; **[<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/README.en.md)** &nbsp;·&nbsp; **[<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/README.es.md)**
 
 <br/>
 
@@ -18,8 +18,8 @@
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20CALayer-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
 [![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20Bulut%20Motoru-0EA5E9?style=for-the-badge)](#karsilastirma)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
-[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
+[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/LICENSE)
 
 <br/>
 
@@ -27,10 +27,9 @@
 **[Nasıl Çalışır?](#mimari)** &nbsp;·&nbsp;
 **[Motor & Profiller](#karsilastirma)** &nbsp;·&nbsp;
 **[Kurulum](#kurulum)** &nbsp;·&nbsp;
-**[Ekran Görüntüleri](#ekran-goruntuleri)** &nbsp;·&nbsp;
 **[Testler](#testler)** &nbsp;·&nbsp;
 **[Gizlilik](#gizlilik)** &nbsp;·&nbsp;
-**[Destek](.github/SUPPORT.md)**
+**[Destek](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SUPPORT.md)**
 
 </div>
 
@@ -130,43 +129,6 @@ flowchart LR
 
 ---
 
-
-<a id="ekran-goruntuleri"></a>
-## 📱 Gerçek Uygulama Ekran Görüntüleri (iPhone 15 · iOS 27.0)
-
-> Sayfa başındaki kapak görseli temsili tanıtım grafiğidir; aşağıdaki 5 görsel ise **iPhone 15 (`iPhone15,4`) · iOS 27.0** üzerinde 22 Aralık 2026 tarihli fiziksel cihaz doğrulamasından alınan **gerçek uygulama ekran görüntüleridir** (kişisel belge adları anonimleştirilmiştir).
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src=".github/assets/screenshots/focus-mode-live.jpg" alt="Odak Modu ve Canlı Kelime Vurgusu" width="220"><br/>
-      <b>Odak Modu ve Canlı Vurgu</b><br/><sub>PDF üzerinde gerçek zamanlı kelime takibi</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src=".github/assets/screenshots/pip-mini-card.jpg" alt="Arka Plan PiP Küçük Kartı" width="220"><br/>
-      <b>Arka Plan PiP Küçük Kartı</b><br/><sub>Başka uygulama açıkken canlı takip ve Sıra Sende uyarısı</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src=".github/assets/screenshots/telemetry-hud-reader.jpg" alt="Okuyucu ve Canlı Telemetri HUD" width="220"><br/>
-      <b>Okuyucu ve Telemetri HUD</b><br/><sub>Canlı RAM, FPS ve eşleştirme izleme katmanı</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
-      <img src=".github/assets/screenshots/settings-audio-accessibility.jpg" alt="Ses Motoru ve Erişilebilirlik Ayarları" width="220"><br/>
-      <b>Ses ve Erişilebilirlik Ayarları</b><br/><sub>9 motor seçimi ve Büyük Amfi uzak ses profili</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src=".github/assets/screenshots/device-benchmark-iphone15.jpg" alt="Yerleşik 4'lü Donanım Benchmark" width="220"><br/>
-      <b>Yerleşik 4'lü Benchmark</b><br/><sub>500 kelime bellek içi eşleştirme ve stres testi</sub>
-    </td>
-    <td align="center" width="33%">
-      <b>Ayrıntılı Test Kayıtları</b><br/><sub><a href=".github/docs/DEVICE_TEST_MATRIX.md">DEVICE_TEST_MATRIX.md</a> · <a href=".github/docs/PRIVACY.md">PRIVACY.md</a></sub>
-    </td>
-  </tr>
-</table>
-
----
 
 <a id="karsilastirma"></a>
 ## ⚙️ Ses Motorları ve Tolerans Profilleri
@@ -315,7 +277,7 @@ Uygulama içinden yenilenen **Ayarlar → Servisler ve API** ekranına giderek:
 
 ### Fiziksel Cihaz Doğrulaması (iPhone 15 · iOS 27.0 — 22 Aralık 2026)
 
-Gerçek **iPhone 15 (`iPhone15,4`)** üzerinde **18/19 senaryo GEÇTİ, 1 senaryo KISMI** (ayrıntılar: [`DEVICE_TEST_MATRIX.md`](.github/docs/DEVICE_TEST_MATRIX.md)):
+Gerçek **iPhone 15 (`iPhone15,4`)** üzerinde **18/19 senaryo GEÇTİ, 1 senaryo KISMI** (ayrıntılar: [`DEVICE_TEST_MATRIX.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/DEVICE_TEST_MATRIX.md)):
 
 | Test / Senaryo | Doğrulanan Ölçüm | Durum |
 | :--- | :--- | :---: |
@@ -342,12 +304,12 @@ CI iş akışı belge-dışı (`paths-ignore` dışı) kod push/PR'larında `PDF
 
 - **Sıfır Gömülü Gizli Bilgi:** Anahtarlar yalnızca cihaz içi `Keychain` üzerinde tutulur.
 - **Çevrimdışı Öncelikli Mimari:** PDF dosyaları, Vision OCR ve sistem sözlüğü cihaz içinde çalışır. Apple Yeni Nesil (`SpeechAnalyzer`) yalnızca dil modeli cihazda yoksa ilk kurulumda indirme yapar, ardından çevrimdışı çalışır; Apple Klasik (`SFSpeechRecognizer`) ise yerel destek yoksa Apple Bulut kullanabilir.
-- **Şeffaf Veri Akışı (Bulut STT ve AI Ayrımı):** PDF dosyaları ve Vision OCR tamamen cihaz içinde işlenir. İsteğe bağlı bir bulut konuşma tanıma motoru (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech veya ElevenLabs) seçildiğinde, canlı mikrofon sesi kullanıcının kendi API anahtarıyla doğrudan seçili üçüncü taraf STT sağlayıcısına aktarılır. Yapay zekâ kelime açıklaması ise yalnızca kullanıcı tetiklediğinde ilgili kelime ve cümle bağlamını gönderir. `PrivacyInfo.xcprivacy` manifesti projeye dahildir. Ayrıntılı veri akışı ve kullanıcı hakları için [`PRIVACY.md`](.github/docs/PRIVACY.md) belgesini inceleyin.
+- **Şeffaf Veri Akışı (Bulut STT ve AI Ayrımı):** PDF dosyaları ve Vision OCR tamamen cihaz içinde işlenir. İsteğe bağlı bir bulut konuşma tanıma motoru (Deepgram, Speechmatics, AssemblyAI, Google Cloud STT, Gladia, Azure AI Speech veya ElevenLabs) seçildiğinde, canlı mikrofon sesi kullanıcının kendi API anahtarıyla doğrudan seçili üçüncü taraf STT sağlayıcısına aktarılır. Yapay zekâ kelime açıklaması ise yalnızca kullanıcı tetiklediğinde ilgili kelime ve cümle bağlamını gönderir. `PrivacyInfo.xcprivacy` manifesti projeye dahildir. Ayrıntılı veri akışı ve kullanıcı hakları için [`PRIVACY.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/PRIVACY.md) belgesini inceleyin.
 
 ---
 
 <div align="center">
 
-**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.* · [MIT Lisansı](LICENSE) · [Gizlilik](.github/docs/PRIVACY.md) · [Destek](.github/SUPPORT.md) · [GitHub Wiki (30 Sayfa)](https://github.com/thunderfwq-netizen/t-Lectio/wiki)
+**t'Lectio** — *Dinler, takip eder, sıranı kaçırmanı önler.* · [MIT Lisansı](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/LICENSE) · [Gizlilik](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/PRIVACY.md) · [Destek](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SUPPORT.md) · [GitHub Wiki (30 Sayfa)](https://github.com/thunderfwq-netizen/t-Lectio/wiki)
 
 </div>
