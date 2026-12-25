@@ -8,22 +8,26 @@ on:
       - '**.md'
       - 'LICENSE'
       - '.gitignore'
+      - 'docs/**'
+      - '*.html'
   pull_request:
     branches: [ main, master ]
     paths-ignore:
       - '**.md'
       - 'LICENSE'
       - '.gitignore'
+      - 'docs/**'
+      - '*.html'
   workflow_dispatch:
     inputs:
       runner:
-        description: "macOS Runner (varsayilan: macos-15 Apple Silicon)"
+        description: "macOS Runner (onerilen: macos-15 Apple Silicon)"
         type: choice
         default: macos-15-intel
         options:
           - macos-15
-          - macos-15-intel
           - macos-26
+          - macos-15-intel
           - macos-26-intel
       configuration:
         description: "Derleme yapilandirmasi"
@@ -33,7 +37,7 @@ on:
           - Release
           - Debug
       run_tests:
-        description: "Birim testlerini paralel calistir"
+        description: "Birim testlerini calistir"
         type: boolean
         default: true
       enable_coverage:
@@ -54,11 +58,13 @@ concurrency:
 
 env:
   SCHEME: PDFTakip
+  UNIT_TEST_SCHEME: PDFTakipUnitTests
   PROJECT_NAME: PDFTakip.xcodeproj
   EXPECTED_BUNDLE_ID: com.tlectio.app
   IPA_NAME: tLectio.ipa
   XCODEGEN_VERSION: "2.42.0"
   MAX_BUILD_SEC: "180"
+  MAX_TEST_SEC: "150"
 
 jobs:
   build-ipa:
@@ -73,13 +79,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
+
+      - name: Detect Xcode Version & Restore Git Mtimes
+        id: envmeta
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_VER=$(xcodebuild -version | tr '\n' '-' | tr ' ' '_' | sed 's/-$//')
+          echo "xcode_ver=${XCODE_VER}" >> "$GITHUB_OUTPUT"
+          echo "Aktif Xcode: ${XCODE_VER}"
+          # Preserve deterministic commit mtimes so Xcode incremental DerivedData cache hits work
+          python3 - << 'PY'
+          import os, subprocess
+          files = subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
+          for raw in files:
+              if not raw: continue
+              path = raw.decode('utf-8', errors='surrogateescape')
+              if not os.path.isfile(path): continue
+              ts = subprocess.check_output(['git', 'log', '-1', '--format=%ct', '--', path]).strip()
+              if ts:
+                  t = int(ts)
+                  os.utime(path, (t, t))
+          PY
 
       - name: Cache XcodeGen
         uses: actions/cache@v5
         with:
           path: ~/.cache/ci-tools/xcodegen-bundle
           key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Cache IPA DerivedData
+        uses: actions/cache@v5
+        with:
+          path: |
+            build/Build/Intermediates.noindex
+            build/ModuleCache.noindex
+          key: dd-ipa-${{ runner.os }}-${{ runner.arch }}-${{ steps.envmeta.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift') }}
+          restore-keys: |
+            dd-ipa-${{ runner.os }}-${{ runner.arch }}-${{ steps.envmeta.outputs.xcode_ver }}-${{ inputs.configuration || 'Release' }}-
 
       - name: Preflight, Quality Gate & XcodeGen
         shell: bash
@@ -137,6 +175,7 @@ jobs:
             -derivedDataPath build \
             -parallelizeTargets \
             -jobs "${JOBS}" \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -145,7 +184,7 @@ jobs:
             SWIFT_COMPILATION_MODE=incremental \
             CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             DEBUG_INFORMATION_FORMAT="${DSYM_FMT}" \
-            build 2>&1 | tee logs/build.log | { grep -E --line-buffered '(SwiftCompile|SwiftDriver|SwiftEmitModule|CompileSwift|Ld |Link |Linking |ProcessInfoPlistFile|CompileAssetCatalog|BUILD SUCCEEDED|BUILD FAILED|error:|warning:)' || true; }
+            build 2>&1 | tee logs/build.log | { grep -E --line-buffered '(SwiftCompile|SwiftDriver|Ld |Build Timing Summary|BUILD SUCCEEDED|BUILD FAILED|error:|warning:)' || true; }
           BUILD_EXIT=${PIPESTATUS[0]}
           set -e
 
@@ -224,43 +263,83 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   unit-tests:
-    name: Run Unit Tests (Parallel)
+    name: Run Unit Tests (Fast)
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests == true }}
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 15
+    timeout-minutes: 12
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
-      - name: Pre-boot iOS Simulator (Background)
+      - name: Detect Xcode, Pick Lightweight Simulator & Restore Mtimes
         id: sim
         shell: bash
         run: |
           set -euo pipefail
+          XCODE_VER=$(xcodebuild -version | tr '\n' '-' | tr ' ' '_' | sed 's/-$//')
+          SDK_VER=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          echo "xcode_ver=${XCODE_VER}" >> "$GITHUB_OUTPUT"
+          echo "Aktif Xcode: ${XCODE_VER} | iOS Sim SDK: ${SDK_VER}"
+
+          # Pick a lightweight iPhone matching the active Xcode SDK runtime (avoids booting heavy/mismatched runtimes)
           SIM_UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, os, sys
+          sdk = os.environ.get("SDK_VER", "").replace(".", "-")
           data = json.load(sys.stdin).get("devices", {})
-          for rt, devs in sorted(data.items(), reverse=True):
-              if "iOS" not in rt: continue
-              for d in devs:
-                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
-                      print(d["udid"])
-                      sys.exit(0)
-          ')
+          preferred_names = ("iPhone SE", "iPhone 16e", "iPhone 16", "iPhone 15", "iPhone")
+          # Pass 1: runtime matching active Xcode SDK
+          runtimes = [rt for rt in data if "iOS" in rt and sdk and sdk in rt]
+          if not runtimes:
+              runtimes = sorted([rt for rt in data if "iOS" in rt], reverse=False)
+          for rt in runtimes:
+              devs = [d for d in data.get(rt, []) if d.get("isAvailable")]
+              for pref in preferred_names:
+                  for d in devs:
+                      if pref in d.get("name", "") and "Pro Max" not in d.get("name", ""):
+                          print(d["udid"])
+                          sys.exit(0)
+          ' SDK_VER="$SDK_VER")
           echo "udid=${SIM_UDID}" >> "$GITHUB_OUTPUT"
+
+          # Fully detached background boot (closed stdio FDs prevent GitHub Actions step hang!)
           if [ -n "$SIM_UDID" ]; then
-            echo "Simulator arka planda on-baslatiliyor: ${SIM_UDID}"
-            xcrun simctl boot "$SIM_UDID" >/dev/null 2>&1 &
+            echo "Hafif simulator arka planda baslatiliyor: ${SIM_UDID}"
+            nohup xcrun simctl boot "$SIM_UDID" </dev/null >/dev/null 2>&1 &
+            disown || true
           fi
+
+          # Preserve deterministic commit mtimes so DerivedData incremental cache hits
+          python3 - << 'PY'
+          import os, subprocess
+          files = subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
+          for raw in files:
+              if not raw: continue
+              path = raw.decode('utf-8', errors='surrogateescape')
+              if not os.path.isfile(path): continue
+              ts = subprocess.check_output(['git', 'log', '-1', '--format=%ct', '--', path]).strip()
+              if ts:
+                  t = int(ts)
+                  os.utime(path, (t, t))
+          PY
 
       - name: Cache XcodeGen
         uses: actions/cache@v5
         with:
           path: ~/.cache/ci-tools/xcodegen-bundle
           key: xcodegen-${{ env.XCODEGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Cache Unit-Test DerivedData
+        uses: actions/cache@v5
+        with:
+          path: |
+            build-tests/Build/Intermediates.noindex
+            build-tests/ModuleCache.noindex
+          key: dd-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.sim.outputs.xcode_ver }}-${{ hashFiles('project.yml', 'PDFTakip/**/*.swift', 'PDFTakipTests/**/*.swift') }}
+          restore-keys: |
+            dd-tests-${{ runner.os }}-${{ runner.arch }}-${{ steps.sim.outputs.xcode_ver }}-
 
       - name: Generate Xcode Project
         shell: bash
@@ -283,15 +362,69 @@ jobs:
           fi
           "$XCODEGEN_BIN" generate --spec project.yml
 
-      - name: Run Fast Unit Tests
-        id: tests
+      - name: Phase 1 — Build for Testing (Unit Tests Only)
+        id: build_tests
         shell: bash
         run: |
           set -euo pipefail
           T_START=$(date +%s)
           JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
           SIM_UDID="${{ steps.sim.outputs.udid }}"
+          SIM_DEST="generic/platform=iOS Simulator"
           if [ -n "$SIM_UDID" ]; then
+            SIM_DEST="platform=iOS Simulator,id=${SIM_UDID}"
+          fi
+
+          COV_FLAG="NO"
+          if [[ "${{ inputs.enable_coverage }}" == "true" || "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            COV_FLAG="YES"
+          fi
+
+          set +e
+          xcodebuild \
+            -project "${PROJECT_NAME}" \
+            -scheme "${UNIT_TEST_SCHEME}" \
+            -configuration Debug \
+            -destination "${SIM_DEST}" \
+            -derivedDataPath build-tests \
+            -parallelizeTargets \
+            -jobs "${JOBS}" \
+            -enableCodeCoverage "${COV_FLAG}" \
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_PREVIEWS=NO \
+            ONLY_ACTIVE_ARCH=YES \
+            ENABLE_TESTABILITY=YES \
+            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
+            VALIDATE_PRODUCT=NO \
+            build-for-testing 2>&1 | tee logs/build-tests.log | { grep -E --line-buffered '(SwiftCompile|Build Timing Summary|TEST BUILD SUCCEEDED|BUILD FAILED|error:)' || true; }
+          BUILD_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          BUILD_SEC=$(( $(date +%s) - T_START ))
+          echo "build_sec=${BUILD_SEC}" >> "$GITHUB_OUTPUT"
+          echo "Test derleme suresi: ${BUILD_SEC} sn"
+
+          if [ "$BUILD_EXIT" -ne 0 ]; then
+            echo "::error::Birim testi derlemesi basarisiz (exit ${BUILD_EXIT})."
+            grep -E "error:" logs/build-tests.log | tail -n 50 || true
+            exit "$BUILD_EXIT"
+          fi
+
+      - name: Phase 2 — Run Unit Tests (test-without-building)
+        id: tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          T_START=$(date +%s)
+          SIM_UDID="${{ steps.sim.outputs.udid }}"
+          if [ -n "$SIM_UDID" ]; then
+            # Ensure background pre-boot finished cleanly before invoking xcodebuild
+            xcrun simctl bootstatus "$SIM_UDID" -b >/dev/null 2>&1 || true
             SIM_DEST="platform=iOS Simulator,id=${SIM_UDID}"
           else
             SIM_DEST="platform=iOS Simulator,name=iPhone 16"
@@ -306,30 +439,28 @@ jobs:
           set +e
           xcodebuild \
             -project "${PROJECT_NAME}" \
-            -scheme "${SCHEME}" \
+            -scheme "${UNIT_TEST_SCHEME}" \
             -configuration Debug \
             -destination "${SIM_DEST}" \
             -derivedDataPath build-tests \
-            -parallelizeTargets \
-            -jobs "${JOBS}" \
             -parallel-testing-enabled NO \
+            -disable-concurrent-destination-testing \
             -enableCodeCoverage "${COV_FLAG}" \
             -only-testing:PDFTakipTests \
-            -skip-testing:PDFTakipUITests \
             -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            ENABLE_PREVIEWS=NO \
-            ONLY_ACTIVE_ARCH=YES \
-            ENABLE_TESTABILITY=YES \
-            DEBUG_INFORMATION_FORMAT=dwarf \
-            test 2>&1 | tee logs/test.log | { grep -E '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
+            test-without-building 2>&1 | tee logs/test.log | { grep -E --line-buffered '(Test Suite|Test Case|Executed |\*\* TEST|error:)' || true; }
           TEST_EXIT=${PIPESTATUS[0]}
           set -e
 
           TEST_SEC=$(( $(date +%s) - T_START ))
-          echo "test_sec=${TEST_SEC}" >> "$GITHUB_OUTPUT"
-          echo "Test suresi: ${TEST_SEC} sn"
+          TOTAL_SEC=$(( ${{ steps.build_tests.outputs.build_sec || 0 }} + TEST_SEC ))
+          echo "exec_sec=${TEST_SEC}" >> "$GITHUB_OUTPUT"
+          echo "total_sec=${TOTAL_SEC}" >> "$GITHUB_OUTPUT"
+          echo "Test calistirma suresi: ${TEST_SEC} sn | Toplam: ${TOTAL_SEC} sn"
+
+          if [ "$TOTAL_SEC" -gt "$MAX_TEST_SEC" ]; then
+            echo "::warning::Test suresi esigi asti (${TOTAL_SEC}s > ${MAX_TEST_SEC}s)"
+          fi
 
           if [ "$TEST_EXIT" -ne 0 ]; then
             echo "test_status=Basarisiz (exit ${TEST_EXIT})" >> "$GITHUB_OUTPUT"
@@ -357,6 +488,16 @@ jobs:
           fi
           echo "coverage=${COV}" >> "$GITHUB_OUTPUT"
 
+      - name: Shutdown Simulator Cleanly (Prevent Complete-Job Hang)
+        if: always()
+        shell: bash
+        run: |
+          SIM_UDID="${{ steps.sim.outputs.udid }}"
+          if [ -n "$SIM_UDID" ]; then
+            xcrun simctl shutdown "$SIM_UDID" >/dev/null 2>&1 || true
+          fi
+          xcrun simctl shutdown all >/dev/null 2>&1 || true
+
       - name: Test Summary
         if: always()
         shell: bash
@@ -367,7 +508,8 @@ jobs:
             echo "|---|---|"
             echo "| Runner | \`${{ runner.os }} (${{ runner.arch }})\` |"
             echo "| Test Durumu | ${{ steps.tests.outputs.test_status || steps.tests.outcome }} |"
-            echo "| Test Suresi / Kapsam | ${{ steps.tests.outputs.test_sec || '-' }} sn / ${{ steps.tests.outputs.coverage || '-' }} |"
+            echo "| Derleme / Calistirma / Toplam | ${{ steps.build_tests.outputs.build_sec || '-' }} sn / ${{ steps.tests.outputs.exec_sec || '-' }} sn / ${{ steps.tests.outputs.total_sec || '-' }} sn |"
+            echo "| Kod Kapsami | ${{ steps.tests.outputs.coverage || '-' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish-release:
@@ -400,3 +542,124 @@ jobs:
           for asset in dist/*; do
             gh release upload "$TAG_NAME" "$asset" --clobber
           done
+project.yml → 
+
+
+project
+name: PDFTakip
+options:
+  bundleIdPrefix: com.tlectio
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0.2"
+    CURRENT_PROJECT_VERSION: "3"
+    SUPPORTS_MACCATALYST: NO
+    ALWAYS_SEARCH_USER_PATHS: NO
+  configs:
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+      SWIFT_COMPILATION_MODE: singlefile
+      ENABLE_TESTABILITY: YES
+      ONLY_ACTIVE_ARCH: YES
+      ENABLE_PREVIEWS: YES
+      DEBUG_INFORMATION_FORMAT: dwarf
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
+      DEAD_CODE_STRIPPING: YES
+      ENABLE_TESTABILITY: NO
+      ONLY_ACTIVE_ARCH: YES
+      ENABLE_PREVIEWS: NO
+      DEPLOYMENT_POSTPROCESSING: YES
+      STRIP_INSTALLED_PRODUCT: YES
+      COPY_PHASE_STRIP: YES
+      STRIP_STYLE: all
+      STRIP_SWIFT_SYMBOLS: YES
+
+targets:
+  PDFTakip:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: PDFTakip
+        excludes:
+          - "Resources/Info.plist"
+    settings:
+      base:
+        PRODUCT_NAME: PDFTakip
+        PRODUCT_BUNDLE_IDENTIFIER: com.tlectio.app
+        INFOPLIST_FILE: PDFTakip/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        DEFINES_MODULE: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        DEVELOPMENT_TEAM: ""
+    scheme:
+      testTargets:
+        - PDFTakipTests
+        - PDFTakipUITests
+
+  PDFTakipTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: PDFTakipTests
+    dependencies:
+      - target: PDFTakip
+    settings:
+      base:
+        PRODUCT_NAME: PDFTakipTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.tlectio.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PDFTakip.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PDFTakip"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@loader_path/Frameworks"
+        DEVELOPMENT_TEAM: ""
+
+  PDFTakipUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: PDFTakipUITests
+    dependencies:
+      - target: PDFTakip
+    settings:
+      base:
+        PRODUCT_NAME: PDFTakipUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.tlectio.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PDFTakip
+        DEVELOPMENT_TEAM: ""
+    scheme:
+      testTargets:
+        - PDFTakipUITests
+
+schemes:
+  PDFTakipUnitTests:
+    build:
+      targets:
+        PDFTakip: [testing]
+        PDFTakipTests: [testing]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - name: PDFTakipTests
+          parallelizable: false
