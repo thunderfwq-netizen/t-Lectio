@@ -49,22 +49,33 @@ final class TurnAlertNotificationDelegate: NSObject, UNUserNotificationCenterDel
 
 @main
 struct PDFTakipApp: App {
-    @State private var viewModel = ReaderViewModel()
+    /// Birim testi (XCTest) çalışırken tam UI / bildirim / persistence başlangıcını atlayarak host açılışını hızlandırır.
+    private static let isRunningUnitTests: Bool = {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }()
+
+    @State private var viewModel: ReaderViewModel?
 
     init() {
+        guard !Self.isRunningUnitTests else { return }
+        _viewModel = State(initialValue: ReaderViewModel())
         TurnAlertNotificationDelegate.shared.configure()
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environment(viewModel)
-                .preferredColorScheme(viewModel.settings.theme.preferredColorScheme)
-                .onAppear {
-                    TurnAlertNotificationDelegate.shared.onReturnToAppRequested = { [weak viewModel] in
-                        viewModel?.handleNotificationReturnToApp()
+            if let viewModel {
+                ContentView()
+                    .environment(viewModel)
+                    .preferredColorScheme(viewModel.settings.theme.preferredColorScheme)
+                    .onAppear {
+                        TurnAlertNotificationDelegate.shared.onReturnToAppRequested = { [weak viewModel] in
+                            viewModel?.handleNotificationReturnToApp()
+                        }
                     }
-                }
+            } else {
+                Color.clear
+            }
         }
     }
 }
