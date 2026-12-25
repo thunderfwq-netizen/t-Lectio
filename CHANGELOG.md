@@ -22,7 +22,7 @@ Bu dosya **t'Lectio iOS** projesindeki önemli değişiklikleri [Keep a Changelo
 - Bulut STT bağlantı testi artık gerçek WebSocket/HTTP yanıtını ölçer; mikrofon verisi göndermez ve tam canlı tanıma doğrulaması iddiasında bulunmaz.
 - Google/Azure tamponu dolduğunda sessiz veri kırpma yerine görünür bağlantı hatası ve Apple yedeği; eski HTTP yanıtları oturum kimliğiyle filtrelenir. Parçalı HTTP akışı sürekli streaming değildir.
 - Ayarlar, geçmiş, ilerleme, kelime defteri ve öğrenme telemetrisi aynı geri yükleme işleminde yazılır; bilinmeyen yedek sürümü reddedilir.
-- PDF küçük resim işçisinde ayrı PDFDocument açılır; yakınlaştırma dokunma hedefleri büyütüldü, okuyucu animasyonlarında Reduce Motion desteği ve erişilebilir tanılama anahtarı eklendi.
+- PDF küçük resim işçisinde ayrı PDFDocument açılır; yakınlaştırma dokunma hedefleri büyütüldü, okuyucu animasyonlarında Reduce Motion desteği eklendi. Tanılama HUD'ı sürüm numarasına beş dokunuşla açılıp kapanan gizli menü olarak korundu.
 - Sürüm ve GitHub Release etiketi eşitlendi; CI birim ve arayüz test sonuçlarını saklar. Yalnızca cihaz içi Apple STT tercihi buluta düşmeyi ve otomatik model indirmeyi engeller.
 
 

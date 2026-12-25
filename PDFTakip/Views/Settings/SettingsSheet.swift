@@ -154,8 +154,6 @@ struct SettingsSheet: View {
                         color: .mint
                     )
                 }
-                Toggle("Gelişmiş Tanılama HUD", isOn: $draftSettings.showHiddenDiagnosticsHUD)
-                    .accessibilityIdentifier("diagnosticsHUDToggle")
             } header: {
                 Text("Sistem ve Veri")
             } footer: {
