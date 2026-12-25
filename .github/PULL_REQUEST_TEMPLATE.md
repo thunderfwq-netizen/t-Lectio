@@ -39,9 +39,9 @@
 - [ ] Ekran görüntüsü, log veya telemetri çıktısı paylaşıldıysa kişisel belge adları ve hassas veriler anonimleştirildi
 
 ## 5. Dokümantasyon Etkisi
-- [ ] Veri akışı, izin, Keychain veya bulut sağlayıcı değişikliği varsa [`PRIVACY.md`](../PRIVACY.md) güncellendi
-- [ ] Kullanıcıya dönük değişiklik varsa [`CHANGELOG.md`](../CHANGELOG.md) (`[Unreleased]`) güncellendi
-- [ ] Fiziksel cihaz davranışı / bellek / PiP ölçümü eklendiyse [`DEVICE_TEST_MATRIX.md`](../DEVICE_TEST_MATRIX.md) güncellendi
+- [ ] Veri akışı, izin, Keychain veya bulut sağlayıcı değişikliği varsa [`PRIVACY.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/PRIVACY.md) güncellendi
+- [ ] Kullanıcıya dönük değişiklik varsa [`CHANGELOG.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/CHANGELOG.md) (`[Unreleased]`) güncellendi
+- [ ] Fiziksel cihaz davranışı / bellek / PiP ölçümü eklendiyse [`DEVICE_TEST_MATRIX.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/docs/DEVICE_TEST_MATRIX.md) güncellendi
 - [ ] Yeni bir bulut STT motoru eklendiyse `CONTRIBUTING.md` içindeki 7 maddelik kontrol listesi tamamlandı
 
 ## 6. Ekran Görüntüsü / İnceleme Notları

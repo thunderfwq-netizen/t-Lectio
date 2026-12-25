@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        > **Gizlilik ve Güvenlik:** Özel PDF dosyalarınızı, ses kayıtlarınızı, API anahtarlarınızı veya anonimleştirilmemiş yedeklerinizi paylaşmayın. Güvenlik açıkları için herkese açık Issue açmayın; [`SECURITY.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/SECURITY.md) adımlarını izleyin.
+        > **Gizlilik ve Güvenlik:** Özel PDF dosyalarınızı, ses kayıtlarınızı, API anahtarlarınızı veya anonimleştirilmemiş yedeklerinizi paylaşmayın. Güvenlik açıkları için herkese açık Issue açmayın; [`SECURITY.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SECURITY.md) adımlarını izleyin.
 
   - type: input
     id: environment

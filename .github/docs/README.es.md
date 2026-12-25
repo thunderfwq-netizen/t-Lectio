@@ -1,15 +1,15 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark-es.png">
-  <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light-es.png">
-  <img alt="t'Lectio — Asistente de seguimiento de PDF con voz en tiempo real" src=".github/assets/hero-dark-es.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark-es.png">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light-es.png">
+  <img alt="t'Lectio — Asistente de seguimiento de PDF con voz en tiempo real" src="../assets/hero-dark-es.png" width="100%">
 </picture>
 
 <br/>
 <br/>
 
-**[<img src=".github/assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](https://github.com/thunderfwq-netizen/t-Lectio)** &nbsp;·&nbsp; **[<img src=".github/assets/flag-gb.svg" width="18" height="12" alt="EN"> English](README.en.md)** &nbsp;·&nbsp; **<img src=".github/assets/flag-es.svg" width="18" height="12" alt="ES"> Español**
+**[<img src="../assets/flag-tr.svg" width="18" height="12" alt="TR"> Türkçe](../../README.md)** &nbsp;·&nbsp; **[<img src="../assets/flag-gb.svg" width="18" height="12" alt="EN"> English](README.en.md)** &nbsp;·&nbsp; **<img src="../assets/flag-es.svg" width="18" height="12" alt="ES"> Español**
 
 <br/>
 
@@ -18,8 +18,8 @@
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-PDFKit%20%2B%20CALayer-1C1C1E?style=for-the-badge&logo=swift&logoColor=white)](https://developer.apple.com/xcode/swiftui/)
 [![Speech](https://img.shields.io/badge/STT-Apple%20%2B%207%20STT%20en%20la%20nube-0EA5E9?style=for-the-badge)](#comparacion)
 [![AI](https://img.shields.io/badge/AI-Gemini%20%2B%20Vision%20OCR-6366F1?style=for-the-badge)](https://ai.google.dev)
-[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](.github/workflows/build-ios.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](LICENSE)
+[![CI](https://img.shields.io/badge/CI-XcodeGen%20%2B%20Actions-10B981?style=for-the-badge&logo=githubactions&logoColor=white)](../workflows/build-ios.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)](../../LICENSE)
 
 <br/>
 
@@ -29,7 +29,7 @@
 **[Instalación](#instalacion)** &nbsp;·&nbsp;
 **[Pruebas](#pruebas)** &nbsp;·&nbsp;
 **[Privacidad](#privacidad)** &nbsp;·&nbsp;
-**[Soporte](SUPPORT.md)**
+**[Soporte](../SUPPORT.md)**
 
 </div>
 
@@ -309,6 +309,6 @@ CI ejecuta las pruebas unitarias `PDFTakipTests` (15 archivos / 110 métodos) y 
 
 <div align="center">
 
-**t'Lectio** — *Escucha, sigue y evita que te pierdas tu turno.* · [Licencia MIT](LICENSE) · [Privacidad](PRIVACY.md) · [Soporte](SUPPORT.md) · [GitHub Wiki (30 páginas)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/ES-Home)
+**t'Lectio** — *Escucha, sigue y evita que te pierdas tu turno.* · [Licencia MIT](../../LICENSE) · [Privacidad](PRIVACY.md) · [Soporte](../SUPPORT.md) · [GitHub Wiki (30 páginas)](https://github.com/thunderfwq-netizen/t-Lectio/wiki/ES-Home)
 
 </div>

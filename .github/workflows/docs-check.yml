@@ -2,10 +2,10 @@ name: Documentation checks
 
 on:
   push:
-    branches: [main, master]
-    paths: ['**.md', '.github/assets/**', '.github/workflows/docs-check.yml', 'project.yml']
+    branches: [main]
+    paths: ['**.md', '.github/assets/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/docs-check.yml', 'project.yml']
   pull_request:
-    paths: ['**.md', '.github/assets/**', '.github/workflows/docs-check.yml', 'project.yml']
+    paths: ['**.md', '.github/assets/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/docs-check.yml', 'project.yml']
   workflow_dispatch:
 
 permissions:
@@ -16,25 +16,47 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Check README variants and local asset links
+      - name: Check all Markdown files, Issue Templates, and local asset links
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           from urllib.parse import unquote, urlsplit
-          files = [Path('README.md'), Path('README.en.md'), Path('README.es.md')]
+
+          repo_root = Path('.').resolve()
+          files = sorted(
+              list(repo_root.glob('*.md'))
+              + list((repo_root / '.github').rglob('*.md'))
+              + list((repo_root / '.github' / 'ISSUE_TEMPLATE').glob('*.yml'))
+          )
           failures = []
+
           for file in files:
               text = file.read_text(encoding='utf-8')
               links = re.findall(r'\]\(\s*([^\s)]+)', text)
-              links += re.findall(r'(?:src|srcset)="([^"]+)"', text)
+              links += re.findall(r'(?:href|src|srcset)=["\']([^"\']+)["\']', text)
               for raw in links:
-                  if raw.startswith('#') or urlsplit(raw).scheme or raw.startswith('//'):
+                  if raw.startswith('#') or raw.startswith('//') or raw.startswith('mailto:'):
                       continue
-                  target = unquote(raw.split('#', 1)[0])
-                  if target and not (file.parent / target).exists():
-                      failures.append(f'{file}: missing {target}')
+                  m_gh = re.match(
+                      r'^https?://github\.com/thunderfwq-netizen/t-Lectio/(?:blob|tree|raw)/main/(.+?)(?:#.*)?$',
+                      raw,
+                  )
+                  if m_gh:
+                      gh_target = unquote(m_gh.group(1))
+                      if not (repo_root / gh_target).exists():
+                          failures.append(f'{file.relative_to(repo_root)}: missing repo URL target {gh_target}')
+                      continue
+                  if urlsplit(raw).scheme:
+                      continue
+                  target = unquote(raw.split('#', 1)[0].split('?', 1)[0])
+                  if not target:
+                      continue
+                  resolved = (repo_root / target.lstrip('/')) if target.startswith('/') else (file.parent / target)
+                  if not resolved.resolve().exists():
+                      failures.append(f'{file.relative_to(repo_root)}: missing {target}')
+
           if failures:
               raise SystemExit('\n'.join(failures))
-          print('README local links and assets verified.')
+          print(f'Verified {len(files)} documentation/template files with 0 broken links.')
           PY

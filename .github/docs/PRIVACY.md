@@ -94,4 +94,4 @@ Farklı veri türleri farklı depolama katmanlarında tutulduğu için silme ad�
 
 ## 8. Apple Gizlilik Manifesti
 
-Uygulama `PDFTakip/Resources/PrivacyInfo.xcprivacy` dosyasını içerir. Reklam kimliği (IDFA), çapraz uygulama izleme veya üçüncü taraf analitik SDK'sı barındırmaz. Güvenlik açığı bildirimleri için [`SECURITY.md`](SECURITY.md) belgesine başvurun.
+Uygulama `PDFTakip/Resources/PrivacyInfo.xcprivacy` dosyasını içerir. Reklam kimliği (IDFA), çapraz uygulama izleme veya üçüncü taraf analitik SDK'sı barındırmaz. Güvenlik açığı bildirimleri için [`SECURITY.md`](../SECURITY.md) belgesine başvurun.

@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        > **İpucu:** Yeni bir öneri açmadan önce [mevcut Issues listesini](https://github.com/thunderfwq-netizen/t-Lectio/issues) ve [`SUPPORT.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/SUPPORT.md) belgesini kontrol edebilirsiniz.
+        > **İpucu:** Yeni bir öneri açmadan önce [mevcut Issues listesini](https://github.com/thunderfwq-netizen/t-Lectio/issues) ve [`SUPPORT.md`](https://github.com/thunderfwq-netizen/t-Lectio/blob/main/.github/SUPPORT.md) belgesini kontrol edebilirsiniz.
 
   - type: dropdown
     id: area

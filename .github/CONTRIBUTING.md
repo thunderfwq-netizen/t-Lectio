@@ -53,7 +53,7 @@ swiftformat --lint PDFTakip
   - Kaynak koda hiçbir API anahtarı veya gizli bilgi eklemeyin; tüm anahtarlar yalnızca `KeychainHelper` üzerinden yönetilir ve HTTP/WebSocket başlıklarıyla (`Authorization`, `X-Goog-Api-Key`, `x-goog-api-key`, `x-gladia-key`, `Ocp-Apim-Subscription-Key`, `xi-api-key`) iletilir.
   - `PDFTakip/Resources/Info.plist` dosyası `plutil -lint` kontrolünden hatasız geçmelidir.
 - **İmzalama ve Entitlements Notu:** Proje tek hedefli (`single-target`) ve ücretsiz Apple ID / Sideloadly ile imzalanabilir olacak şekilde tasarlanmıştır; gereksiz özel `*.entitlements` yetenekleri eklemeyin.
-- **Testler:** Her değişiklikten önce tüm birim test paketinin (`PDFTakipTests` — 15 dosya / 108 metot) geçtiğini doğrulayın. Fiziksel iPhone gerektiren akustik, PiP ve uzun oturum testleri için [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md) listesini referans alın.
+- **Testler:** Her değişiklikten önce tüm birim test paketinin (`PDFTakipTests` — 15 dosya / 108 metot) geçtiğini doğrulayın. Fiziksel iPhone gerektiren akustik, PiP ve uzun oturum testleri için [`DEVICE_TEST_MATRIX.md`](docs/DEVICE_TEST_MATRIX.md) listesini referans alın.
 
 ## Test Yazma Standardı
 
@@ -94,7 +94,7 @@ Projeye yeni bir bulut konuşma tanıma sağlayıcısı eklerken şu 6 noktayı 
 
 ## İlgili Belgeler
 
-- Mimari ve sürüm geçmişi: [`README.md`](README.md), [`CHANGELOG.md`](CHANGELOG.md)
-- Fiziksel cihaz doğrulama kayıtları: [`DEVICE_TEST_MATRIX.md`](DEVICE_TEST_MATRIX.md)
-- Gizlilik ve güvenlik politikaları: [`PRIVACY.md`](PRIVACY.md), [`SECURITY.md`](SECURITY.md)
+- Mimari ve sürüm geçmişi: [`README.md`](../README.md), [`CHANGELOG.md`](docs/CHANGELOG.md)
+- Fiziksel cihaz doğrulama kayıtları: [`DEVICE_TEST_MATRIX.md`](docs/DEVICE_TEST_MATRIX.md)
+- Gizlilik ve güvenlik politikaları: [`PRIVACY.md`](docs/PRIVACY.md), [`SECURITY.md`](SECURITY.md)
 - Destek merkezi ve topluluk kuralları: [`SUPPORT.md`](SUPPORT.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
