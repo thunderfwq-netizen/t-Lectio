@@ -71,7 +71,7 @@ jobs:
     name: iOS Unit Tests
     if: github.event_name != 'workflow_dispatch' || inputs.run_tests == true
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 18
+    timeout-minutes: 20
     permissions:
       contents: read
     outputs:
@@ -177,6 +177,7 @@ jobs:
 
           [[ "$SIM_UDID" =~ ^[0-9A-Fa-f-]{36}$ ]] || { echo "::error::Uygun iPhone Simulator bulunamadi"; exit 1; }
           [[ "$SIM_NAME" =~ ^[A-Za-z0-9.\ \(\)_+-]+$ && "$SIM_RT" =~ ^iOS-[0-9-]+$ ]] || { echo "::error::Gecersiz simulator bilgisi"; exit 1; }
+          echo "Selected simulator: ${SIM_NAME} (${SIM_RT}) [${SIM_UDID}]"
           {
             echo "udid=${SIM_UDID}"
             echo "sim_name=${SIM_NAME}"
@@ -229,15 +230,73 @@ jobs:
             exit "$BUILD_EXIT"
           fi
 
-      - name: Boot selected simulator
+      - name: Boot selected simulator (with CoreSimulator recovery retry)
         id: boot
-        timeout-minutes: 3
+        timeout-minutes: 6
+        env:
+          SIM_UDID: ${{ steps.device.outputs.udid }}
         shell: bash
         run: |
           set -euo pipefail
-          T_START=$(date +%s)
-          xcrun simctl bootstatus "${{ steps.device.outputs.udid }}" -b 2>&1 | tee logs/boot.log
-          echo "boot_wait_sec=$(( $(date +%s) - T_START ))" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          import os, subprocess, sys, time
+
+          udid = os.environ["SIM_UDID"]
+          t0 = time.monotonic()
+
+          def run(cmd, timeout=None):
+              return subprocess.run(
+                  cmd,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+                  timeout=timeout,
+              )
+
+          with open("logs/boot.log", "w") as log:
+              for attempt in (1, 2):
+                  log.write(f"=== Boot attempt {attempt} for {udid} ===\n")
+                  log.flush()
+                  if attempt == 1:
+                      run(["xcrun", "simctl", "shutdown", "all"], timeout=30)
+                  else:
+                      log.write("CoreSimulatorService sifirlaniyor ve tekrar deneniyor...\n")
+                      run(["xcrun", "simctl", "shutdown", udid], timeout=30)
+                      run(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"], timeout=15)
+                      time.sleep(3)
+
+                  try:
+                      boot = run(["xcrun", "simctl", "boot", udid], timeout=30)
+                      if boot.stdout:
+                          log.write(boot.stdout)
+                  except subprocess.TimeoutExpired:
+                      log.write("simctl boot 30s icinde donmedi, bootstatus ile devam ediliyor.\n")
+
+                  try:
+                      st = run(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=120)
+                      if st.stdout:
+                          log.write(st.stdout)
+                      if st.returncode == 0:
+                          elapsed = int(time.monotonic() - t0)
+                          print(f"Simulator acildi (deneme {attempt}, {elapsed} sn): {udid}")
+                          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                              out.write(f"boot_wait_sec={elapsed}\n")
+                          sys.exit(0)
+                      log.write(f"bootstatus cikis kodu: {st.returncode}\n")
+                      print(f"::warning::Simulator boot deneme {attempt} basarisiz (exit {st.returncode})")
+                  except subprocess.TimeoutExpired as exc:
+                      if exc.stdout:
+                          text = exc.stdout if isinstance(exc.stdout, str) else exc.stdout.decode(errors="replace")
+                          log.write(text)
+                      log.write(f"Deneme {attempt} 120 sn zaman asimina ugradi.\n")
+                      print(f"::warning::Simulator boot deneme {attempt} 120 sn zaman asimina ugradi")
+
+          elapsed = int(time.monotonic() - t0)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"boot_wait_sec={elapsed}\n")
+          print(f"::error::Simulator 2 denemede de acilamadi ({elapsed} sn)")
+          sys.exit(1)
+          PY
 
       - name: Run unit tests (test-without-building)
         id: run_tests
