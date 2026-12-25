@@ -44,6 +44,7 @@ extension ReaderViewModel {
             settings.classroomSensitivity != newSettings.classroomSensitivity ||
             settings.enableHardwareNoiseSuppression != newSettings.enableHardwareNoiseSuppression ||
             settings.preferOnDeviceRecognition != newSettings.preferOnDeviceRecognition ||
+            settings.requireOnDeviceRecognition != newSettings.requireOnDeviceRecognition ||
             settings.deepgramModel != newSettings.deepgramModel
         )
         let wasListening = isListening
@@ -330,12 +331,14 @@ extension ReaderViewModel {
     @discardableResult
     func importBackup(from url: URL) -> Result<BackupImportSummary, Error> {
         do {
+            // Ayrı öğrenme kuyruğunun eski bir snapshot ile yedeği ezmesini engelle.
+            learningStore.flushNow()
             let payload = try persistence.importBackup(from: url)
             settings = payload.settings
             vocabularyItems = payload.vocabulary
             readingHistory = payload.history
             if let telemetry = payload.learningTelemetry {
-                try learningStore.restoreDataSync(telemetry)
+                learningStore.adoptRestoredData(telemetry)
                 learningRefreshToken += 1
             }
             syncIdleTimer()

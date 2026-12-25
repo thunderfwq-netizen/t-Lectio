@@ -23,6 +23,7 @@ final class SpeechAnalyzerService {
     /// Cihaz ve seçilen dil iOS 26/27 SpeechAnalyzer'ı destekliyorsa başlatır ve `true` döner; aksi halde `false` döner.
     func startIfSupported(
         language: SpeechLanguage,
+        allowModelDownload: Bool = true,
         onTranscript: @escaping (String, Bool) -> Void,
         onStatusChange: @escaping (String) -> Void,
         onError: ((String) -> Void)? = nil
@@ -33,6 +34,7 @@ final class SpeechAnalyzerService {
         if #available(iOS 26.0, *) {
             return await startModernAnalyzer(
                 language: language,
+                allowModelDownload: allowModelDownload,
                 onTranscript: onTranscript,
                 onStatusChange: onStatusChange,
                 onError: onError
@@ -110,6 +112,7 @@ final class SpeechAnalyzerService {
     @available(iOS 26.0, *)
     private func startModernAnalyzer(
         language: SpeechLanguage,
+        allowModelDownload: Bool = true,
         onTranscript: @escaping (String, Bool) -> Void,
         onStatusChange: @escaping (String) -> Void,
         onError: ((String) -> Void)? = nil
@@ -132,6 +135,7 @@ final class SpeechAnalyzerService {
 
         do {
             if let installRequest = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+                guard allowModelDownload else { return false }
                 onStatusChange("iOS 26/27 konuşma modeli indiriliyor...")
                 try await installRequest.downloadAndInstall()
             }

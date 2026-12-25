@@ -14,6 +14,7 @@ final class SpeechRecognizerService {
     private var watchdogTimer: Timer?
     private var isActive = false
     private var preferOnDevice = true
+    private var requireOnDevice = false
     private var consecutiveErrorCount = 0
     private let maxConsecutiveErrors = 8
     private var contextualStrings: [String] = []
@@ -47,6 +48,7 @@ final class SpeechRecognizerService {
     func start(
         language: SpeechLanguage,
         preferOnDevice: Bool,
+        requireOnDevice: Bool = false,
         onTranscript: @escaping (String, Bool) -> Void,
         onSessionRotated: @escaping () -> Void,
         onStatusChange: @escaping (String) -> Void,
@@ -54,7 +56,8 @@ final class SpeechRecognizerService {
     ) {
         stop()
 
-        self.preferOnDevice = preferOnDevice
+        self.preferOnDevice = preferOnDevice || requireOnDevice
+        self.requireOnDevice = requireOnDevice
         self.onTranscript = onTranscript
         self.onSessionRotated = onSessionRotated
         self.onStatusChange = onStatusChange
@@ -137,6 +140,11 @@ final class SpeechRecognizerService {
             newRequest.contextualStrings = hints
         }
 
+        if requireOnDevice && !recognizer.supportsOnDeviceRecognition {
+            stop()
+            onError?("Seçilen dil için cihaz içi konuşma tanıma yok; buluta ses gönderilmedi.")
+            return
+        }
         let usingOnDevice: Bool
         if preferOnDevice && recognizer.supportsOnDeviceRecognition {
             newRequest.requiresOnDeviceRecognition = true

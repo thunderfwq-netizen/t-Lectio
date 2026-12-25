@@ -154,12 +154,14 @@ struct SettingsSheet: View {
                         color: .mint
                     )
                 }
+                Toggle("Gelişmiş Tanılama HUD", isOn: $draftSettings.showHiddenDiagnosticsHUD)
+                    .accessibilityIdentifier("diagnosticsHUDToggle")
             } header: {
                 Text("Sistem ve Veri")
             } footer: {
                 HStack {
                     Spacer()
-                    Text("t'Lectio 1.0")
+                    Text("t'Lectio \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")")
                         .accessibilityIdentifier("stealthHUDTrigger")
                         .font(.caption2)
                         .foregroundStyle(Color.secondary.opacity(0.45))

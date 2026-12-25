@@ -209,7 +209,7 @@ t-Lectio/
 │   ├── ViewModels/                  # ReaderViewModel y sus extensiones modulares
 │   ├── Views/                       # Lector, Modo de Enfoque, Biblioteca, Libro de palabras, Ajustes
 │   └── Resources/                   # Info.plist y PrivacyInfo.xcprivacy
-├── PDFTakipTests/                   # 15 suites de pruebas unitarias (108 métodos func test*)
+├── PDFTakipTests/                   # 15 suites de pruebas unitarias (110 métodos func test*)
 └── PDFTakipUITests/                 # 1 suite de automatización de interfaz (5 métodos func test*)
 ```
 
@@ -261,7 +261,7 @@ Desde la aplicación, ve a la renovada pantalla **Ajustes → Servicios y API**:
 ## 🧪 Pruebas y garantía de calidad
 
 <details>
-<summary><b>✅ 15 Suites de Pruebas Unitarias (108 Métodos) + Pruebas UI (5 Métodos)</b></summary>
+<summary><b>✅ 15 Suites de Pruebas Unitarias (110 Métodos) + Pruebas UI (5 Métodos)</b></summary>
 <br/>
 
 | Categoría | Paquetes de pruebas |
@@ -294,7 +294,7 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-CI ejecuta las pruebas unitarias `PDFTakipTests` (15 archivos / 108 métodos) y las puertas de calidad obligatorias (`try!`/`as!`, comprobación regex básica de secretos, `plutil -lint`) en cambios de código (`PDFTakipUITests` se ejecuta localmente en simulador). `.swiftformat` y `.swiftlint.yml` están incluidos para comprobaciones locales del desarrollador (actualmente no se ejecutan automáticamente en CI); el análisis de seguridad estática se ejecuta con `codeql.yml` semanalmente (domingos 03:00 UTC) y bajo demanda.
+CI ejecuta las pruebas unitarias `PDFTakipTests` (15 archivos / 110 métodos) y las puertas de calidad obligatorias (`try!`/`as!`, comprobación regex básica de secretos, `plutil -lint`) en cambios de código (`PDFTakipUITests` se ejecuta localmente en simulador). `.swiftformat` y `.swiftlint.yml` están incluidos para comprobaciones locales del desarrollador (actualmente no se ejecutan automáticamente en CI); el análisis de seguridad estática se ejecuta con `codeql.yml` semanalmente (domingos 03:00 UTC) y bajo demanda.
 
 ---
 
