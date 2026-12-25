@@ -41,7 +41,6 @@ struct ContentView: View {
     @Environment(ReaderViewModel.self) private var viewModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum ActiveLocalSheet: String, Identifiable {
         case pageJump
@@ -222,7 +221,7 @@ struct ContentView: View {
                         turnAlertBanner
                     }
                 }
-                .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.82), value: viewModel.isNameAlertActive)
+                .animation(.spring(response: 0.3, dampingFraction: 0.82), value: viewModel.isNameAlertActive)
         }
     }
 
@@ -236,14 +235,14 @@ struct ContentView: View {
                         if viewModel.settings.hapticsEnabled {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         }
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.84)) {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
                             showPageSidebar = true
                         }
                     } label: {
                         Image(systemName: "sidebar.left")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.primary)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 38, height: 38)
                             .background(
                                 useFlatChrome ? AnyShapeStyle(flatChromeFill) : AnyShapeStyle(.ultraThinMaterial),
                                 in: Circle()
@@ -280,13 +279,13 @@ struct ContentView: View {
                                 }
                             },
                             onOpenPageSearch: {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                                     showPageSidebar = false
                                 }
                                 activeLocalSheet = .pageJump
                             },
                             onClose: {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                                     showPageSidebar = false
                                 }
                             }
@@ -295,7 +294,7 @@ struct ContentView: View {
                         Color.black.opacity(0.001)
                             .contentShape(Rectangle())
                             .onTapGesture {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                                     showPageSidebar = false
                                 }
                             }
@@ -376,7 +375,7 @@ struct ContentView: View {
                     .transition(.opacity)
                 }
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: viewModel.viewMode)
+            .animation(.easeInOut(duration: 0.22), value: viewModel.viewMode)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             emptyStateView
@@ -393,12 +392,12 @@ struct ContentView: View {
                 if viewModel.settings.hapticsEnabled {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 }
-                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78)) {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
                     isZoomMenuExpanded.toggle()
                 }
             } label: {
                 zoomTriggerLabel
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -414,11 +413,11 @@ struct ContentView: View {
                 .strokeBorder(Color.primary.opacity(useFlatChrome ? 0.14 : 0.10), lineWidth: useFlatChrome ? 0.6 : 0.5)
         )
         .shadow(color: .black.opacity(useFlatChrome ? 0.08 : 0.10), radius: useFlatChrome ? 4 : 10, y: useFlatChrome ? 2 : 4)
-        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78), value: isZoomMenuExpanded)
+        .animation(.spring(response: 0.34, dampingFraction: 0.78), value: isZoomMenuExpanded)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .padding(.trailing, 12)
         .padding(.bottom, viewModel.pendingFailedOCRPages.isEmpty ? 124 : 176)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: viewModel.pendingFailedOCRPages.isEmpty)
+        .animation(.easeInOut(duration: 0.2), value: viewModel.pendingFailedOCRPages.isEmpty)
         .onChange(of: viewModel.viewMode) { _, newMode in
             if newMode != .pdf && isZoomMenuExpanded {
                 isZoomMenuExpanded = false
@@ -433,7 +432,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: "plus.magnifyingglass")
                     .font(.system(size: 14, weight: .semibold))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 34)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -445,11 +444,11 @@ struct ContentView: View {
                 sendZoomCommand(.fitPage)
             } label: {
                 Text("%\(currentZoomPercent)")
-                    .font(.caption.weight(.bold).monospacedDigit())
+                    .font(.system(size: 10, weight: .bold).monospacedDigit())
                     .foregroundStyle(currentZoomPercent == 100 ? Color.secondary : Color.accentColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -462,7 +461,7 @@ struct ContentView: View {
             } label: {
                 Image(systemName: "minus.magnifyingglass")
                     .font(.system(size: 14, weight: .semibold))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 34)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -477,7 +476,7 @@ struct ContentView: View {
                 Image(systemName: "scope")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 34)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -501,7 +500,7 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
         } else if currentZoomPercent != 100 {
             Text("%\(currentZoomPercent)")
-                .font(.caption.weight(.bold).monospacedDigit())
+                .font(.system(size: 10, weight: .bold).monospacedDigit())
                 .foregroundStyle(Color.accentColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -613,7 +612,6 @@ struct ContentView: View {
                 } label: {
                     Label("Ayarlar", systemImage: "gearshape")
                 }
-                .accessibilityIdentifier("settingsMenuItem")
             }
         } label: {
             Image(systemName: "ellipsis.circle")

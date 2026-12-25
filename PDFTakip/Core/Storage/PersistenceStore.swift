@@ -379,22 +379,14 @@ final class PersistenceStore {
             )
         }
 
-        guard payload.version == 1 else {
-            throw NSError(domain: "com.tlectio.backup", code: 422, userInfo: [NSLocalizedDescriptionKey: "Desteklenmeyen yedek sürümü: \(payload.version)."])
-        }
-
         // Tüm JSON verilerini diske dokunmadan önce bellekte serileştir
         let encoder = JSONEncoder()
-        var staged: [(String, Data)] = [
+        let staged: [(String, Data)] = [
             ("settings.json", try encoder.encode(payload.settings)),
             ("progress.json", try encoder.encode(payload.progressMap)),
             ("vocabulary.json", try encoder.encode(payload.vocabulary)),
             ("history.json", try encoder.encode(payload.history))
         ]
-
-        if let telemetry = payload.learningTelemetry {
-            staged.append(("learning_intelligence.json", try encoder.encode(telemetry)))
-        }
 
         // Atomik işlem: Mevcut dosyaları yedekle, hepsini yaz, hata olursa tam geri al (rollback)
         try ioQueue.sync {
@@ -402,8 +394,7 @@ final class PersistenceStore {
             var backups: [(target: URL, original: Data?)] = []
             for (name, _) in staged {
                 let target = fileURL(name)
-                let original = fm.fileExists(atPath: target.path) ? try Data(contentsOf: target) : nil
-                backups.append((target, original))
+                backups.append((target, try? Data(contentsOf: target)))
             }
             do {
                 for (name, encoded) in staged {

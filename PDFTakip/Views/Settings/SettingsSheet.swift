@@ -159,7 +159,7 @@ struct SettingsSheet: View {
             } footer: {
                 HStack {
                     Spacer()
-                    Text("t'Lectio \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")")
+                    Text("t'Lectio 1.0")
                         .accessibilityIdentifier("stealthHUDTrigger")
                         .font(.caption2)
                         .foregroundStyle(Color.secondary.opacity(0.45))

@@ -259,22 +259,16 @@ final class LearningIntelligenceStore {
         flushNow()
     }
 
-    /// Disk işlemi PersistenceStore tarafından tamamlandıktan sonra bellek kopyasını günceller.
-    func adoptRestoredData(_ imported: LearningTelemetryData) {
-        pendingWriteWorkItem?.cancel()
-        pendingWriteWorkItem = nil
-        data = imported
-    }
-
     func restoreDataSync(_ imported: LearningTelemetryData) throws {
+        data = imported
         pendingWriteWorkItem?.cancel()
         pendingWriteWorkItem = nil
+        let snapshot = data
         let url = fileURL
         try ioQueue.sync {
-            let encoded = try JSONEncoder().encode(imported)
+            let encoded = try JSONEncoder().encode(snapshot)
             try encoded.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
-        data = imported
     }
 
     func resetAllAnalytics() {

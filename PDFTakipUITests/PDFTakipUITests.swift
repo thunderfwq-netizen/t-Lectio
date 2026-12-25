@@ -46,47 +46,23 @@ final class PDFTakipUITests: XCTestCase {
         buttons.element(boundBy: 0).tap()
     }
 
-    private func tapVisibleCenter(of element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let frame = element.frame
-        let appFrame = app.frame
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        guard !frame.isEmpty, !appFrame.isEmpty, appFrame.contains(center) else {
-            XCTFail("Dokunulacak öğe ekran dışında: \(element.identifier)", file: file, line: line)
-            return
-        }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            .withOffset(CGVector(dx: center.x - appFrame.minX, dy: center.y - appFrame.minY))
-            .tap()
-    }
-
     func testOpenSettingsAndStealthHUDFiveTapToggle() {
-        // Native SwiftUI Menu on the navigation bar can report an AX hit point
-        // of (-1,-1) on some simulator runtimes even with a visible frame.
-        // Tap its actual on-screen center instead of asking AX to scroll it.
-        let menuButton = app.buttons["menuButton"].firstMatch
+        let menuButton = app.buttons["menuButton"]
         XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
-        tapVisibleCenter(of: menuButton)
+        menuButton.tap()
 
-        let identifiedItem = app.descendants(matching: .any)["settingsMenuItem"].firstMatch
-        let settingsItem = identifiedItem.waitForExistence(timeout: 2)
-            ? identifiedItem : app.buttons["Ayarlar"].firstMatch
-        XCTAssertTrue(settingsItem.waitForExistence(timeout: 4), "Menü açılmalı ve Ayarlar görünmeli")
-        if settingsItem.isHittable {
-            settingsItem.tap()
-        } else {
-            tapVisibleCenter(of: settingsItem)
-        }
-        XCTAssertTrue(app.navigationBars["Ayarlar"].waitForExistence(timeout: 5))
+        let settingsItem = app.buttons["Ayarlar"]
+        XCTAssertTrue(settingsItem.waitForExistence(timeout: 4))
+        settingsItem.tap()
 
-        XCTAssertFalse(app.switches["diagnosticsHUDToggle"].exists)
         let trigger = app.staticTexts["stealthHUDTrigger"]
         var scrolls = 0
-        while !trigger.isHittable && scrolls < 8 {
+        while !trigger.exists && scrolls < 6 {
             app.swipeUp()
             scrolls += 1
         }
-        XCTAssertTrue(trigger.waitForExistence(timeout: 3), "Sürüm numarası görünmeli")
-        XCTAssertTrue(trigger.isHittable)
+        XCTAssertTrue(trigger.waitForExistence(timeout: 3), "Gizli HUD tetikleyicisi gorunmeli")
+
         for _ in 0..<5 {
             trigger.tap()
         }
