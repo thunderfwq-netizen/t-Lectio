@@ -27,6 +27,7 @@ on:
         options:
           - macos-15
           - macos-26
+          - macos-26-intel
           - macos-15-intel
       configuration:
         description: "IPA derleme yapilandirmasi"
@@ -63,7 +64,7 @@ env:
   XCODEGEN_VERSION: "2.42.0"
   XCODEGEN_SHA256: "1b677f04a4239e90c5b4a1b2ed0d5eefaf5afab2f012af6dacef6d4d3a53ccba"
   MAX_TEST_BUILD_SEC: "120"
-  MAX_TEST_EXEC_SEC: "180"
+  MAX_TEST_EXEC_SEC: "140"
   MAX_IPA_BUILD_SEC: "180"
 
 jobs:
@@ -77,6 +78,7 @@ jobs:
     outputs:
       simulator: ${{ steps.device.outputs.sim_name }} (${{ steps.device.outputs.sim_runtime }})
       test_build_sec: ${{ steps.build_tests.outputs.build_sec }}
+      sim_boot_wait_sec: ${{ steps.boot.outputs.boot_wait_sec }}
       test_exec_sec: ${{ steps.run_tests.outputs.exec_sec }}
       passed: ${{ steps.run_tests.outputs.passed }}
       skipped: ${{ steps.run_tests.outputs.skipped }}
@@ -229,9 +231,78 @@ jobs:
             exit "$BUILD_EXIT"
           fi
 
+      - name: Boot selected simulator (fast 45s watchdog + CoreSimulator recovery)
+        id: boot
+        timeout-minutes: 4
+        env:
+          SIM_UDID: ${{ steps.device.outputs.udid }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, subprocess, sys, time
+
+          udid = os.environ["SIM_UDID"]
+          t0 = time.monotonic()
+          timeouts = (45, 90)
+
+          def run(cmd, timeout=None):
+              return subprocess.run(
+                  cmd,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+                  timeout=timeout,
+              )
+
+          with open("logs/boot.log", "w") as log:
+              for attempt, wait_sec in enumerate(timeouts, start=1):
+                  log.write(f"=== Boot attempt {attempt} (limit {wait_sec}s) for {udid} ===\n")
+                  log.flush()
+                  if attempt == 1:
+                      run(["xcrun", "simctl", "shutdown", "all"], timeout=20)
+                  else:
+                      log.write("CoreSimulatorService sifirlaniyor ve tekrar deneniyor...\n")
+                      run(["xcrun", "simctl", "shutdown", udid], timeout=20)
+                      run(["killall", "-9", "com.apple.CoreSimulator.CoreSimulatorService"], timeout=10)
+                      time.sleep(3)
+
+                  try:
+                      boot = run(["xcrun", "simctl", "boot", udid], timeout=20)
+                      if boot.stdout:
+                          log.write(boot.stdout)
+                  except subprocess.TimeoutExpired:
+                      log.write("simctl boot 20s icinde donmedi, bootstatus ile devam ediliyor.\n")
+
+                  try:
+                      st = run(["xcrun", "simctl", "bootstatus", udid, "-b"], timeout=wait_sec)
+                      if st.stdout:
+                          log.write(st.stdout)
+                      if st.returncode == 0:
+                          elapsed = int(time.monotonic() - t0)
+                          print(f"Simulator acildi (deneme {attempt}, {elapsed} sn): {udid}")
+                          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                              out.write(f"boot_wait_sec={elapsed}\n")
+                          sys.exit(0)
+                      log.write(f"bootstatus cikis kodu: {st.returncode}\n")
+                      print(f"::warning::Simulator boot deneme {attempt} basarisiz (exit {st.returncode})")
+                  except subprocess.TimeoutExpired as exc:
+                      if exc.stdout:
+                          text = exc.stdout if isinstance(exc.stdout, str) else exc.stdout.decode(errors="replace")
+                          log.write(text)
+                      log.write(f"Deneme {attempt} {wait_sec} sn zaman asimina ugradi.\n")
+                      print(f"::warning::Simulator boot deneme {attempt} {wait_sec} sn zaman asimina ugradi")
+
+          elapsed = int(time.monotonic() - t0)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"boot_wait_sec={elapsed}\n")
+          print(f"::error::Simulator 2 denemede de acilamadi ({elapsed} sn)")
+          sys.exit(1)
+          PY
+
       - name: Run unit tests (test-without-building)
         id: run_tests
-        timeout-minutes: 10
+        timeout-minutes: 8
         shell: bash
         run: |
           set -euo pipefail
@@ -311,6 +382,7 @@ jobs:
             echo "| Metrik | Deger |"
             echo "| --- | ---: |"
             echo "| Test derleme (\`build-for-testing\`) | **${{ steps.build_tests.outputs.build_sec || 'N/A' }} sn** |"
+            echo "| Simulator boot (\`bootstatus\`) | **${{ steps.boot.outputs.boot_wait_sec || 'N/A' }} sn** |"
             echo "| Test calistirma (\`test-without-building\`) | **${{ steps.run_tests.outputs.exec_sec || 'N/A' }} sn** |"
             echo "| Gecen / Atlanan | **${{ steps.run_tests.outputs.passed || 'N/A' }} / ${{ steps.run_tests.outputs.skipped || 'N/A' }}** |"
             echo "| Kod kapsami | ${{ steps.run_tests.outputs.coverage || 'N/A' }} |"
@@ -530,6 +602,7 @@ jobs:
       contents: write
     env:
       TEST_BUILD_SEC: ${{ needs.unit-tests.outputs.test_build_sec }}
+      SIM_BOOT_WAIT_SEC: ${{ needs.unit-tests.outputs.sim_boot_wait_sec }}
       TEST_EXEC_SEC: ${{ needs.unit-tests.outputs.test_exec_sec }}
       IPA_BUILD_SEC: ${{ needs.build-ipa.outputs.ipa_build_sec }}
       IPA_DIGEST: ${{ needs.build-ipa.outputs.ipa_sha256 }}
@@ -576,6 +649,7 @@ jobs:
               simulator=e["SIMULATOR"],
               coverage=e["COVERAGE"],
               test_build_seconds=int(e["TEST_BUILD_SEC"]),
+              sim_boot_wait_seconds=int(e["SIM_BOOT_WAIT_SEC"]),
               test_exec_seconds=int(e["TEST_EXEC_SEC"]),
           )
           p.write_text(json.dumps(m, indent=2) + "\n")
@@ -601,4 +675,4 @@ jobs:
           if [[ -f tLectio-dSYMs.zip ]]; then assets+=(tLectio-dSYMs.zip); fi
           gh release create "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" "${args[@]}" \
             --title "t'Lectio ${TAG}" \
-            --notes "Unsigned iOS IPA · ${GITHUB_SHA} · test build ${TEST_BUILD_SEC}s · tests ${TEST_EXEC_SEC}s · IPA build ${IPA_BUILD_SEC}s"
+            --notes "Unsigned iOS IPA · ${GITHUB_SHA} · test build ${TEST_BUILD_SEC}s · boot ${SIM_BOOT_WAIT_SEC}s · tests ${TEST_EXEC_SEC}s · IPA build ${IPA_BUILD_SEC}s"
