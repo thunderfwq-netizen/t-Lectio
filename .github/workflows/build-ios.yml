@@ -268,6 +268,7 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             ENABLE_PREVIEWS=NO \
             ONLY_ACTIVE_ARCH=YES \
+            ARCHS="$(uname -m)" \
             ENABLE_TESTABILITY=YES \
             SWIFT_COMPILATION_MODE=singlefile \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
