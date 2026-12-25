@@ -613,6 +613,7 @@ struct ContentView: View {
                 } label: {
                     Label("Ayarlar", systemImage: "gearshape")
                 }
+                .accessibilityIdentifier("settingsMenuItem")
             }
         } label: {
             Image(systemName: "ellipsis.circle")
